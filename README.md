@@ -1,1 +1,13 @@
-# toantool
+# TOANTOOL — Stage 130.1
+
+**Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
+
+- [Recovery SDK](Build_Kit/) — QLTK/SQLite/worker
+- [Cloudflare Licensing SDK](CloudflareClient/) — Windows x86, 7/7 test mô phỏng đạt
+- [LiveProbe](CloudflareClient/LiveProbe/) — 3/3 test Server trực tuyến đạt
+- [Manifest archive phục hồi và mã nguồn Server riêng](HANDOVER/archive-manifest.json)
+- [GitHub Actions](https://github.com/toanmonvip-cell/toantool/actions)
+
+Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn chỉnh. Đã nhận v51/v52; chưa build v52. Giữ bản sao lưu riêng của các ZIP vì repository Public không lưu toàn bộ archive. Không lưu secret, key khách hàng hoặc database riêng vào GitHub.
+
+Để tiếp tục trong cuộc trò chuyện mới: cung cấp link repository này, yêu cầu đọc HANDOVER/PROJECT_STATE_VI.md và đính kèm bản v52 riêng đã xác minh hash nếu cần build Client.
