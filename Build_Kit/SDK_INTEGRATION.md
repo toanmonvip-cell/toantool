@@ -1,0 +1,9 @@
+# Stage 122 integration notes
+
+Independent SDK tests build the .NET Framework 4.7.2 library separately, reference its DLL (not its sources), compare SHA-256, verify PE headers and actual architecture, initialize a WinForms Form, and exercise synthetic SQLite fixtures. Eight additional cases per Windows architecture are required. No GUI or source from the original Client is reconstructed here.
+
+WindowsWorkerJob is an optional Windows 10+ component for trusted workers started by the host. The unnamed, noninherited job uses kill-on-close and assigns new processes with the JOB_LIST creation attribute. Do not fall back to uncontained launches. StopAndWait must confirm all job members exited; this does not verify business-data integrity. Keep the dataset host and worker token alive until verified shutdown. Termination is a fallback, not a normal save operation. It cannot attach to or identify existing orphan processes or prevent arbitrary services or external applications from writing. Startup still requires independent verification of worker quiescence and authoritative data reload; do not assume kill-on-close completed before a successor takes the dataset lease.
+
+QLTK integration: preserve the original database schema and all F01–F11 fields. Before any authorized Client modification, identify actual read/write and worker call sites, map stable account identities, and supply verified snapshot, commit/rollback, publication and reload callbacks. Do not deploy to production or infer the original schema from synthetic test tables. Corruption tests use disposable files; storage errors are injected exceptions, not physical disk or power failure.
+
+Client assembly/source remains unavailable. This is an SDK candidate, not a replacement Client, a licensing change, or a distributable AppManager release.

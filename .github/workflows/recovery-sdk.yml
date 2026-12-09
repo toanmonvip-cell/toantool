@@ -1,0 +1,69 @@
+name: Independent Recovery SDK verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Build_Kit/Source/**'
+      - 'Build_Kit/SdkTests/**'
+      - '.github/workflows/recovery-sdk.yml'
+      - 'global.json'
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x86, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build independent DLL
+        shell: pwsh
+        run: |
+          dotnet build Build_Kit/Source/RecoveryComponents.csproj -c Release -p:AutomaticallyUseReferenceAssemblyPackages=true -o "$PWD/sdk-lib"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build separate WinForms-capable executable referencing DLL
+        shell: pwsh
+        run: |
+          $dll = "$PWD/sdk-lib/AppManager.RecoveryComponents.dll"
+          dotnet build Build_Kit/SdkTests/SdkTests.csproj -c Release -p:PlatformTarget=${{ matrix.architecture }} "-p:RecoveryDll=$dll" -o "$PWD/sdk-test"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $a = (Get-FileHash $dll -Algorithm SHA256).Hash
+          $b = (Get-FileHash "$PWD/sdk-test/AppManager.RecoveryComponents.dll" -Algorithm SHA256).Hash
+          if ($a -ne $b) { throw "DLL identity mismatch" }
+          $pe = [IO.File]::ReadAllBytes("$PWD/sdk-test/SdkTests.exe")
+          $offset = [BitConverter]::ToInt32($pe,60)
+          if ([BitConverter]::ToUInt32($pe,$offset) -ne 0x4550) { throw "Missing PE signature" }
+          $machine = [BitConverter]::ToUInt16($pe,$offset+4)
+          $magic = [BitConverter]::ToUInt16($pe,$offset+24)
+          if ('${{ matrix.architecture }}' -eq 'x86') {
+            if ($machine -ne 0x14c -or $magic -ne 0x10b) { throw "Not PE32 x86" }
+          } else {
+            if ($machine -ne 0x8664 -or $magic -ne 0x20b) { throw "Not PE32+ x64" }
+          }
+          Write-Host ("PE machine=0x{0:X} optional=0x{1:X}" -f $machine,$magic)
+          Write-Host "Independent DLL SHA256: $a"
+      - name: Run independent SDK tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path sdk-logs | Out-Null
+          & "$PWD/sdk-test/SdkTests.exe" 2>&1 | Tee-Object -FilePath sdk-logs/result.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lines = Get-Content sdk-logs/result.txt
+          if ($lines -notcontains 'ARCH ${{ matrix.architecture }}') { throw "Unexpected architecture" }
+          if (@($lines | Where-Object { $_ -match '^PASS ' }).Count -ne 8) { throw "Expected 8 passes" }
+          if ($lines -notcontains 'RESULT 8 passed, 0 failed') { throw "Missing success summary" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-sdk-${{ matrix.architecture }}
+          path: |
+            sdk-logs/
+            sdk-lib/AppManager.RecoveryComponents.dll
+          if-no-files-found: warn
