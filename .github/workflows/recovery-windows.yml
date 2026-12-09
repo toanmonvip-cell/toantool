@@ -1,0 +1,48 @@
+name: Windows recovery verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Build_Kit/Source/**'
+      - 'Build_Kit/WindowsTests/**'
+      - 'global.json'
+      - '.github/workflows/recovery-windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows-recovery:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x86, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Framework 4.7.2 synthetic test suite
+        shell: pwsh
+        run: |
+          dotnet --version
+          dotnet build Build_Kit/WindowsTests/WindowsRecoveryTests.csproj -c Release -p:PlatformTarget=${{ matrix.architecture }} -o "$PWD/windows-test-output"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run all 21 ADO.NET SQLite tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path windows-test-logs | Out-Null
+          & "$PWD/windows-test-output/WindowsRecoveryTests.exe" 2>&1 | Tee-Object -FilePath windows-test-logs/result.txt
+          $code = $LASTEXITCODE
+          if ($code -ne 0) { exit $code }
+          $lines = Get-Content windows-test-logs/result.txt
+          if (@($lines | Where-Object { $_ -match '^PASS ' }).Count -ne 21) { throw "Expected 21 passing tests" }
+          if (@($lines | Where-Object { $_ -match '^FAIL ' }).Count -ne 0) { throw "Test failures present" }
+          if ($lines -notcontains 'RESULT 21 passed, 0 failed') { throw "Missing result summary" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-recovery-${{ matrix.architecture }}
+          path: windows-test-logs/
+          if-no-files-found: warn
