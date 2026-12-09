@@ -1,0 +1,39 @@
+name: Cloudflare Client SDK validation
+on:
+  push:
+    branches: [stage-128-cloudflare-client]
+    paths:
+      - 'CloudflareClient/**'
+      - '.github/workflows/cloudflare-client.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build x86 net472 SDK and tests
+        shell: pwsh
+        run: |
+          dotnet build CloudflareClient/Tests/ToolToan.Tests.csproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run Windows tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path cloudflare-logs | Out-Null
+          & ./CloudflareClient/Tests/bin/Release/net472/ToolToan.Tests.exe 2>&1 | Tee-Object -FilePath cloudflare-logs/result.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-Content cloudflare-logs/result.txt) -notcontains 'RESULT 7 passed, 0 failed') { throw 'Incomplete tests' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cloudflare-sdk-x86
+          path: |
+            CloudflareClient/bin/Release/net472/ToolToan.Transport.dll
+            cloudflare-logs/
+          if-no-files-found: warn
