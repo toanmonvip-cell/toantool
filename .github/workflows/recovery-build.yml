@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'Build_Kit/**'
+      - 'global.json'
+      - '.github/workflows/recovery-build.yml'
 permissions:
   contents: read
 jobs:
