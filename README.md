@@ -1,4 +1,4 @@
-# TOANTOOL — Stage 134.0
+# TOANTOOL — Stage 135
 
 **Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
 
@@ -23,3 +23,6 @@ Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn ch�
 
 ## Stage 134.0
 [Positive user-side license acceptance](HANDOVER/STAGE134.md): independent WinForms client displayed AUTHORIZED on 2026-12-09. Saved-key restoration and license lifecycle tests remain pending. Original AppManager integration remains outstanding.
+
+## Stage 135 — current release gate
+[Baseline and dependency audit](HANDOVER/STAGE135.md) · [Dependency fingerprints](HANDOVER/v52-dependencies.json). Original AppManager build/integration remains blocked; independent Acceptance live authorization verified in Stage 134.

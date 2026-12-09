@@ -1,0 +1,49 @@
+{
+  "archive_sha256": "da0536c8b2e78d1bfc7b37eea54d31e34654379d58ebfe1422777b689e7e77b3",
+  "scope": "Read-only archive inventory; file presence and hashes do not establish provenance, redistribution rights, or runtime safety.",
+  "sqlite_package_declared": {
+    "id": "Stub.System.Data.SQLite.Core.NetFramework",
+    "version": "1.0.118.0",
+    "license_url": "https://www.sqlite.org/copyright.html",
+    "verification": "metadata only; official package bytes not compared"
+  },
+  "files": [
+    {
+      "path": "Dependencies/298/OfflineHost.dll",
+      "bytes": 44544,
+      "sha256": "279fa4147a884438d1ea42c1c0a63181e9af4e01258ad455bc6228ceaff6281b",
+      "status": "legacy binary, provenance unresolved"
+    },
+    {
+      "path": "Dependencies/AppManager.Licensing.dll",
+      "bytes": 13824,
+      "sha256": "2285cc33487eb874f3c0e614b6a05172001572fe8117e7caa90844acc70315bf",
+      "status": "recovered licensing dependency, provenance unresolved"
+    },
+    {
+      "path": "Dependencies/AppManager.Licensing.pdb",
+      "bytes": 3588,
+      "sha256": "ea1fbcc7e9c902518bc8fd0b25f303e586eb154820a8550aca1891d158d5f25d"
+    },
+    {
+      "path": "Dependencies/Stub.System.Data.SQLite.Core.NetFramework.nuspec",
+      "bytes": 1290,
+      "sha256": "a7ffde03fb682ded90d120efc03f2b12167a4ad5f2149d9f9bcae8d4c019935c"
+    },
+    {
+      "path": "Dependencies/System.Data.SQLite.dll",
+      "bytes": 431792,
+      "sha256": "9b0581b003161d1605405ab4ae2a31e03bf3287673c148f4a1d90253aaad2c30"
+    },
+    {
+      "path": "Dependencies/x64/SQLite.Interop.dll",
+      "bytes": 1829040,
+      "sha256": "aba67c7e6c01856838b8bc6b0ba95e864e1fdcb3750aa7cdc1bc73511cea6fe4"
+    },
+    {
+      "path": "Dependencies/x86/SQLite.Interop.dll",
+      "bytes": 1447600,
+      "sha256": "70e48ef5c14766f3601c97451b47859fddcbe7f237e1c5200cea8e7a7609d809"
+    }
+  ]
+}
