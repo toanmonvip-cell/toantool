@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data.SQLite;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using LocalDataRecovery;
@@ -55,6 +56,26 @@ internal static class SdkTests
         public int Execute(string sql,params string[] args){if(fail(sql))throw new IOException("Synthetic I/O error");return inner.Execute(sql,args);}
         public List<string[]> Query(string sql,params string[] args){return inner.Query(sql,args);}
         public void Dispose(){inner.Dispose();}
+    }
+    static Dictionary<string,string> Mapping(){
+        return Enumerable.Range(1,11).ToDictionary(i=>"F"+i.ToString("D2"),i=>"field_"+i);
+    }
+    static QltkTextAdapter Adapter(Fixture x,RecoveryHost host,bool wrongType=false){
+        using(var db=Open(x.Main)){
+            db.Execute("CREATE TABLE synthetic_qltk(stable_id TEXT NOT NULL PRIMARY KEY COLLATE BINARY,"+
+                String.Join(",",Enumerable.Range(1,11).Select(i=>"field_"+i+(wrongType&&i==8?" INTEGER":" TEXT")))+")");
+        }
+        return new QltkTextAdapter(host,()=>new SQLiteConnection(new SQLiteConnectionStringBuilder{
+            DataSource=x.Main,FailIfMissing=true,Pooling=false,Version=3
+        }.ConnectionString),new QltkTextMapping("synthetic_qltk","stable_id",Mapping()));
+    }
+    static QltkTextRecord Record(string value){
+        var fields=Enumerable.Range(1,11).Select(i=>value+"-"+i).ToArray();
+        fields[7]=null;fields[8]="";fields[9]="  Tiếng Việt ' ; --  ";
+        return new QltkTextRecord("row-1",fields);
+    }
+    static void SameRecord(QltkTextRecord actual,QltkTextRecord expected){
+        Eq(actual.Id,expected.Id);Eq(actual.CopyFields().SequenceEqual(expected.CopyFields()),true);
     }
     static string Quote(string p){return "\""+p+"\"";}
     static void Signal(string path){using(var p=Process.GetCurrentProcess()){File.WriteAllText(path+".tmp",p.Id.ToString());File.Move(path+".tmp",path);}}
@@ -133,6 +154,65 @@ internal static class SdkTests
                         finally{KillOwned(worker);KillOwned(leaf);}
                     }
                 }finally{KillOwned(owner);}
+            }
+        });
+        Test("explicit eleven-field mapping rejects missing and duplicate fields",x=>{
+            var map=Mapping();map.Remove("F11");
+            bool rejected=false;try{new QltkTextMapping("synthetic_qltk","stable_id",map);}catch(ArgumentException){rejected=true;}Eq(rejected,true);
+            map=Mapping();map["F11"]=map["F10"];rejected=false;
+            try{new QltkTextMapping("synthetic_qltk","stable_id",map);}catch(ArgumentException){rejected=true;}Eq(rejected,true);
+        });
+        Test("QLTK full eleven-field insert update delete and explicit restore",x=>{
+            RecoveryHost host;Eq(x.TryHost(out host),true);
+            try{
+                var a=Adapter(x,host);var old=Record("first");var next=Record("second");QltkTextRecord published=null;
+                Func<QltkTextRecord,bool> publish=r=>{published=r;return true;};
+                Eq(a.Apply(old.Id,null,old,publish),RecoveryTransactionResult.Committed);SameRecord(a.ReadCurrent(old.Id),old);SameRecord(published,old);
+                Eq(a.Apply(old.Id,old,next,publish),RecoveryTransactionResult.Committed);SameRecord(a.ReadCurrent(old.Id),next);
+                Eq(a.Apply(old.Id,next,null,publish),RecoveryTransactionResult.Committed);Eq(a.ReadCurrent(old.Id),null);Eq(published,null);
+                Eq(a.Apply(old.Id,null,next,publish),RecoveryTransactionResult.Committed);SameRecord(a.ReadCurrent(old.Id),next);
+                var copy=next.CopyFields();copy[0]="changed";Eq(next.CopyFields()[0],"second-1");
+            }finally{Eq(host.TryClose(),true);}
+        });
+        Test("QLTK stale snapshot refuses update and duplicate insert",x=>{
+            RecoveryHost host;Eq(x.TryHost(out host),true);
+            try{
+                var a=Adapter(x,host);var old=Record("old");var next=Record("next");var stale=Record("stale");
+                Eq(a.Apply(old.Id,null,old,r=>true),RecoveryTransactionResult.Committed);
+                Eq(a.Apply(old.Id,stale,next,r=>true),RecoveryTransactionResult.NotWritten);
+                Eq(a.Apply(old.Id,null,next,r=>true),RecoveryTransactionResult.NotWritten);SameRecord(a.ReadCurrent(old.Id),old);
+                Eq(x.Journal.Pending(),null);
+            }finally{Eq(host.TryClose(),true);}
+        });
+        Test("QLTK publication failure keeps all committed fields for reconciliation",x=>{
+            RecoveryHost host;Eq(x.TryHost(out host),true);
+            var a=Adapter(x,host);var row=Record("pending");
+            Eq(a.Apply(row.Id,null,row,r=>false),RecoveryTransactionResult.RecoveryRequired);
+            SameRecord(a.ReadCurrent(row.Id),row);Eq(x.Journal.Pending()!=null,true);Eq(host.TryClose(),false);
+            Eq(host.Reconcile(()=>{SameRecord(a.ReadCurrent(row.Id),row);return x.Reload();}),true);
+            Eq(host.TryClose(),true);
+        });
+        Test("QLTK unsupported physical type is rejected without writes",x=>{
+            RecoveryHost host;Eq(x.TryHost(out host),true);
+            try{
+                var a=Adapter(x,host,true);var row=Record("rejected");
+                Eq(a.Apply(row.Id,null,row,r=>true),RecoveryTransactionResult.NotWritten);
+                using(var db=Open(x.Main))Eq(db.Query("SELECT count(*) FROM synthetic_qltk")[0][0],"0");
+                Eq(x.Journal.Pending(),null);
+            }finally{Eq(host.TryClose(),true);}
+        });
+        Test("owned worker bridge retains host until job and cleanup verified",x=>{
+            RecoveryHost host;Eq(x.TryHost(out host),true);
+            var a=Adapter(x,host);var row=Record("worker");OwnedWorkerSession session;
+            Eq(OwnedWorkerSession.TryStart(host,"synthetic-worker",new[]{row.Id},Exe,"--worker "+Quote(x.Root),out session),true);
+            using(var worker=WaitSignal(Path.Combine(x.Root,"worker.pid")))
+            using(var leaf=WaitSignal(Path.Combine(x.Root,"leaf.pid"))){
+                try{
+                    Eq(host.TryClose(),false);Eq(a.Apply(row.Id,null,row,r=>true),RecoveryTransactionResult.InUse);
+                    Eq(session.TryStop(10000,()=>false),false);Eq(worker.WaitForExit(10000),true);Eq(leaf.WaitForExit(10000),true);
+                    Eq(host.TryClose(),false);Eq(session.TryStop(10000,()=>true),true);
+                    Eq(a.Apply(row.Id,null,row,r=>true),RecoveryTransactionResult.Committed);Eq(host.TryClose(),true);
+                }finally{KillOwned(worker);KillOwned(leaf);}
             }
         });
         Console.WriteLine("RESULT "+passed+" passed, "+failed+" failed");return failed==0?0:1;

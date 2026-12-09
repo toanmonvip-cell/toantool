@@ -14,6 +14,8 @@
     <Compile Include="CooperativeFileLease.cs" />
     <Compile Include="RecoveryHost.cs" />
     <Compile Include="WindowsWorkerJob.cs" />
+    <Compile Include="QltkTextAdapter.cs" />
+    <Compile Include="OwnedWorkerSession.cs" />
     <Compile Include="SessionTransactionCoordinator.cs" />
     <Reference Include="System.Data" />
   </ItemGroup>

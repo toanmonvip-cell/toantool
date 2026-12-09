@@ -57,8 +57,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $lines = Get-Content sdk-logs/result.txt
           if ($lines -notcontains 'ARCH ${{ matrix.architecture }}') { throw "Unexpected architecture" }
-          if (@($lines | Where-Object { $_ -match '^PASS ' }).Count -ne 8) { throw "Expected 8 passes" }
-          if ($lines -notcontains 'RESULT 8 passed, 0 failed') { throw "Missing success summary" }
+          if (@($lines | Where-Object { $_ -match '^PASS ' }).Count -ne 14) { throw "Expected 14 passes" }
+          if ($lines -notcontains 'RESULT 14 passed, 0 failed') { throw "Missing success summary" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

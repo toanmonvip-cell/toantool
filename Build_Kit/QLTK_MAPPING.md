@@ -1,0 +1,11 @@
+# Stage 123: QLTK mapping and integration candidate
+
+Source reviewed: v92 QLTK_Local/source/LocalProfiles.cs and README.md, Stage 110 Reports/INTEGRATION_REQUIREMENTS.md. Local Companion has id,label,username,server,character_name,notes,enabled, not the original schema. F01–F11 meanings, physical columns and types are unknown for the original Client.
+
+QltkTextMapping requires exactly eleven distinct approved physical columns, plus a stable TEXT primary key. QltkTextAdapter is a narrow synthetic candidate for an exact twelve-column text table. It refuses unsupported declared types and extra/missing columns, triggers on the table and outgoing foreign keys. It does not infer schema, normalize values, migrate tables, rename identities, or prove the absence of all side effects (e.g. incoming foreign keys, collations, hidden/generated columns, external writes). Original schema and full dependency inspection are prerequisites. No production deployment. Mapping names field_1 through field_11 are solely synthetic. Every original F01–F11 meaning and type remains unverified.
+
+Apply accepts an expected record and desired record (null for insert expectation or delete target), reads a fresh snapshot, checks again inside BEGIN IMMEDIATE, writes all mapped fields with parameters, verifies inside the transaction and again after commit before publishing. An explicit restore uses a retained record as a new insert, never automatic replay. The caller must verify complete authoritative state during recovery. ReadCurrent is an observational read, not a snapshot reservation. No credentials or original records included.
+
+OwnedWorkerSession connects the Windows job to a RecoveryHost worker registration. Only owned workers are launched, and writes by external workers are forbidden. Shutdown requires all job members stopped plus trusted cleanup verification; false verification retains the session. An uncertain launch/stop fails closed; process restart requires independent orphan/cleanup checks. This bridge is not wired into the original Client.
+
+Original Client project, actual QLTK mapping, and Launcher/Auto call sites remain missing. No changes to the original executable, licensing or companion source.
