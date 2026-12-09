@@ -1,4 +1,4 @@
-# TOANTOOL — Stage 139
+# TOANTOOL — Stage 140
 
 **Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
 
@@ -35,3 +35,6 @@ Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn ch�
 
 ## Stage 139
 [Windows local toolchain preflight](HANDOVER/STAGE139.md). Actual local net472 x86 WinForms build passed. Original Client remains pending.
+
+## Stage 140
+[Local SDK 10 verification and Client baseline gate](HANDOVER/STAGE140.md). SDK 10.0.405 and net472 x86 WinForms probe passed on actual Windows. Original Client not built.

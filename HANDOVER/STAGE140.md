@@ -1,0 +1,9 @@
+# Stage 140 — verified local SDK 10 toolchain
+
+Actual remote Windows machine mrtoan online. Microsoft portable SDK 10.0.405 ZIP (303609984 bytes) downloaded; SHA512 matched Microsoft release metadata, Authenticode signature of dotnet.exe valid and signer Microsoft Corporation. Installed in user-specific ToolToan-BuildTools/dotnet-10.0.405, leaving system SDK 8.0.425 and Restricted PowerShell policy unchanged.
+
+Independent net472 WinForms toolchain probe built using SDK 10.0.405 and official NuGet reference assemblies: Build succeeded, 0 errors, 0 warnings, 2.32 seconds. Actual PE machine 014C, optional header 010B; SHA256 DF6025A14D356F0C77EEA274795B6942CEBF21EDE92FB156D94670E6C3D3B50A. Executed on mrtoan: PASS net472 x86 WinForms construction, exit 0. First invocation failed in PowerShell native stderr handling; separate stdout/stderr logs and direct executable validation established successful build.
+
+Read-only inspected three other local archives: RC10.7 Source Validation README describes a separate private-test manager with mock-engine testing and redistribution/Windows acceptance limitations; no csproj/sln found in archive listing. OfflineLocal and OfflineStarter README explicitly describe replacement clients, not original AppManager. No substitute selected or run. v52 still not verified as clean authorized baseline because archived recovery reports document previous protection modifications. No recovered source or binaries altered, executed or uploaded.
+
+Local toolchain prerequisites now verified. Original AppManager compilation, compiler corrections, integration through legitimate extension points, full regression and final TOOLTOAN_CLOUDFLARE_EDITION.exe remain incomplete. To continue with original Client, supply clean authorized source (before protection modifications) or supported integration interface. Independent implementation is an alternative only if explicitly selected; do not mislabel it as the recovered original.
