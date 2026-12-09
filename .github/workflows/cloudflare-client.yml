@@ -1,7 +1,7 @@
 name: Cloudflare Client SDK validation
 on:
   push:
-    branches: [stage-128-cloudflare-client]
+    branches: [main, stage-128-cloudflare-client]
     paths:
       - 'CloudflareClient/**'
       - '.github/workflows/cloudflare-client.yml'

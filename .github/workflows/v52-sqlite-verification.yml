@@ -63,8 +63,14 @@ jobs:
         shell: pwsh
         run: |
           # Implicit restore and build share exactly the same configuration and architecture.
-          dotnet build Build_Kit/WindowsTests/WindowsRecoveryTests.csproj -c Release -p:SQLiteVersion=1.0.118 -p:PlatformTarget=${{ matrix.architecture }} --source https://api.nuget.org/v3/index.json -o "$PWD/compat-output"
+          dotnet build Build_Kit/WindowsTests/WindowsRecoveryTests.csproj -t:Rebuild -c Release -p:SQLiteVersion=1.0.118 -p:PlatformTarget=${{ matrix.architecture }} --source https://api.nuget.org/v3/index.json -o "$PWD/compat-output"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $bytes = [IO.File]::ReadAllBytes("$PWD/compat-output/WindowsRecoveryTests.exe")
+          $offset = [BitConverter]::ToInt32($bytes,60)
+          $machine = [BitConverter]::ToUInt16($bytes,$offset+4)
+          $expectedMachine = if ('${{ matrix.architecture }}' -eq 'x64') { 0x8664 } else { 0x014C }
+          if ($machine -ne $expectedMachine) { throw "PE architecture mismatch" }
+          Write-Host ("PASS PE machine " + $machine.ToString('X4'))
           $v = [Reflection.AssemblyName]::GetAssemblyName("$PWD/compat-output/System.Data.SQLite.dll").Version.ToString()
           if ($v -ne '1.0.118.0') { throw "Unexpected SQLite assembly version $v" }
           Write-Host "PASS SQLite assembly version $v"
