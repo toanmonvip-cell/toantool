@@ -62,9 +62,8 @@ jobs:
       - name: Restore and build against SQLite 1.0.118
         shell: pwsh
         run: |
-          dotnet restore Build_Kit/WindowsTests/WindowsRecoveryTests.csproj -p:SQLiteVersion=1.0.118 --source https://api.nuget.org/v3/index.json
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet build Build_Kit/WindowsTests/WindowsRecoveryTests.csproj --no-restore -c Release -p:SQLiteVersion=1.0.118 -p:PlatformTarget=${{ matrix.architecture }} -o "$PWD/compat-output"
+          # Implicit restore and build share exactly the same configuration and architecture.
+          dotnet build Build_Kit/WindowsTests/WindowsRecoveryTests.csproj -c Release -p:SQLiteVersion=1.0.118 -p:PlatformTarget=${{ matrix.architecture }} --source https://api.nuget.org/v3/index.json -o "$PWD/compat-output"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $v = [Reflection.AssemblyName]::GetAssemblyName("$PWD/compat-output/System.Data.SQLite.dll").Version.ToString()
           if ($v -ne '1.0.118.0') { throw "Unexpected SQLite assembly version $v" }

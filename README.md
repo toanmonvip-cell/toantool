@@ -1,4 +1,4 @@
-# TOANTOOL — Stage 135
+# TOANTOOL — Stage 137
 
 **Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
 
@@ -26,3 +26,6 @@ Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn ch�
 
 ## Stage 135 — current release gate
 [Baseline and dependency audit](HANDOVER/STAGE135.md) · [Dependency fingerprints](HANDOVER/v52-dependencies.json). Original AppManager build/integration remains blocked; independent Acceptance live authorization verified in Stage 134.
+
+## Stage 137 — Windows x86 compatibility
+[Current checkpoint](HANDOVER/STAGE137.md): SQLite DLL fingerprints verified; x86 restore fix committed, regression result pending. Original AppManager integration still outstanding.
