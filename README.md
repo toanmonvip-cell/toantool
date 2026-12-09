@@ -1,4 +1,4 @@
-# TOANTOOL — Stage 140
+# TOANTOOL — Stage 141
 
 **Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
 
@@ -38,3 +38,6 @@ Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn ch�
 
 ## Stage 140
 [Local SDK 10 verification and Client baseline gate](HANDOVER/STAGE140.md). SDK 10.0.405 and net472 x86 WinForms probe passed on actual Windows. Original Client not built.
+
+## Stage 141
+[Actual v49 compiler diagnostics](HANDOVER/STAGE141.md): Windows x86 build attempted; 16 errors, 1660 warnings. No source changes or final EXE.
