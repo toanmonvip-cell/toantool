@@ -1,6 +1,6 @@
-# Latest checkpoint: Stage 135
+# Latest checkpoint: Stage 138
 
-Read [STAGE135.md](STAGE135.md) and [STAGE134.md](STAGE134.md) first. The material below is the historical Stage 130.1 handover; later checkpoints supersede its status. No final EXE has been produced.
+Read [STAGE138.md](STAGE138.md), [STAGE135.md](STAGE135.md) and [STAGE134.md](STAGE134.md) first. Historical handover follows. No final EXE has been produced.
 
 # TOOLTOAN — bàn giao dự án Stage 130.1 (2026-12-09)
 
