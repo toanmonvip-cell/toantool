@@ -1,0 +1,37 @@
+name: Recovery components build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Build_Kit/**'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install SQLite native dependency
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-0 libsqlite3-dev
+      - name: Run 21 synthetic tests
+        run: bash Build_Kit/run-build-tests.sh
+      - name: Build net472 recovery library
+        run: dotnet build Build_Kit/Source/RecoveryComponents.csproj -c Release -p:AutomaticallyUseReferenceAssemblyPackages=true
+      - name: Verify DLL and hash
+        run: |
+          dll=Build_Kit/Source/bin/RecoveryComponents/Release/net472/AppManager.RecoveryComponents.dll
+          test -s "$dll"
+          sha256sum "$dll" | tee Build_Kit/Logs/recovery-dll.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovery-build-output
+          path: |
+            Build_Kit/Logs/
+            Build_Kit/Source/bin/RecoveryComponents/Release/net472/AppManager.RecoveryComponents.dll
+          if-no-files-found: warn
