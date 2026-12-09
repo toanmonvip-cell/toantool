@@ -1,4 +1,4 @@
-# TOANTOOL — Stage 131
+# TOANTOOL — Stage 132
 
 **Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
 
@@ -14,3 +14,6 @@ Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn ch�
 
 ## Stage 131 — kiểm tra baseline
 [Đọc báo cáo kiểm tra v52 mới nhất](HANDOVER/STAGE131.md). Đã kiểm tra CRC, cấu trúc solution, dependency, sai lệch cấu hình. Windows Offline, chưa có kết quả build v52.
+
+## Stage 132
+[Independent WinForms acceptance client](CloudflareClient/Acceptance/) and [current checkpoint](HANDOVER/STAGE132.md). Original Client build still blocked.

@@ -1,0 +1,5 @@
+# Independent staging acceptance client (not AppManager)
+
+Build artifact contains ToolToan.Acceptance.exe and its DLL/config dependencies. Keep them together. Use Windows with .NET Framework 4.7.2 or later. No admin token is required or accepted. The endpoint is the existing ToolToan staging Worker.
+
+Create a disposable key for product tooltoan in your Admin dashboard, with one device and a short duration. Enter only the key in the local form, then Activate test key. Verify the record on Admin, close/reopen, and use Verify saved key. Lock the test key in Admin; the session should become denied at the next periodic check (up to 15 minutes plus HTTP latency). Unlock and reopen to verify; archive the key when finished. Do not put real keys in GitHub, logs or chat. DPAPI data is stored per Windows user in a separate Acceptance directory. This is not hardware attestation. No AppManager binary or gameplay/business logic is loaded or modified. The CI self-test only constructs the form and checks it starts unauthorized, not live activation or full interactive UI acceptance.
