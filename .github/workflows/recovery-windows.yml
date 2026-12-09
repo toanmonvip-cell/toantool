@@ -29,7 +29,7 @@ jobs:
           dotnet --version
           dotnet build Build_Kit/WindowsTests/WindowsRecoveryTests.csproj -c Release -p:PlatformTarget=${{ matrix.architecture }} -o "$PWD/windows-test-output"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Run all 21 ADO.NET SQLite tests
+      - name: Run all 25 ADO.NET SQLite tests
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path windows-test-logs | Out-Null
@@ -37,9 +37,10 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -ne 0) { exit $code }
           $lines = Get-Content windows-test-logs/result.txt
-          if (@($lines | Where-Object { $_ -match '^PASS ' }).Count -ne 21) { throw "Expected 21 passing tests" }
+          if ($lines -notcontains 'ARCH ${{ matrix.architecture }}') { throw "Unexpected process architecture" }
+          if (@($lines | Where-Object { $_ -match '^PASS ' }).Count -ne 25) { throw "Expected 25 passing tests" }
           if (@($lines | Where-Object { $_ -match '^FAIL ' }).Count -ne 0) { throw "Test failures present" }
-          if ($lines -notcontains 'RESULT 21 passed, 0 failed') { throw "Missing result summary" }
+          if ($lines -notcontains 'RESULT 25 passed, 0 failed') { throw "Missing result summary" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

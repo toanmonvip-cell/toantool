@@ -20,7 +20,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install SQLite native dependency
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-0 libsqlite3-dev
-      - name: Run 21 synthetic tests
+      - name: Run 25 synthetic tests
         run: bash Build_Kit/run-build-tests.sh
       - name: Build net472 recovery library
         run: dotnet build Build_Kit/Source/RecoveryComponents.csproj -c Release -p:AutomaticallyUseReferenceAssemblyPackages=true

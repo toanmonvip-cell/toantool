@@ -1,24 +1,29 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.IO;
 using LocalDataRecovery;
 
 // Integration of the two standalone components. All cooperative writers and session
-// starts for a dataset must share ONE instance. Not a cross-process recovery lock.
+// starts within a process must share ONE instance. Cooperative transactions and
+// reconciliation also share a fixed cross-process lease file; long-lived workers
+// still require external quiescence and all writers must cooperate.
 internal sealed class SessionTransactionCoordinator
 {
     internal enum CommitResult { VerifiedCommit, VerifiedRollback, Unknown }
     internal enum Result { Busy, InUse, NotWritten, RecoveryRequired, Committed, RolledBack }
     private readonly SessionUsageGate gate;
     private readonly RecoveryJournal journal;
+    private readonly string leasePath;
     private readonly List<Guid> started = new List<Guid>();
     private int busy;
     private bool blocked;
     private SessionUsageGate.TransactionReservation held;
-    internal SessionTransactionCoordinator(SessionUsageGate gate, RecoveryJournal journal)
+    internal SessionTransactionCoordinator(SessionUsageGate gate, RecoveryJournal journal, string leasePath)
     {
         this.gate = gate ?? throw new ArgumentNullException(nameof(gate));
         this.journal = journal ?? throw new ArgumentNullException(nameof(journal));
+        this.leasePath = Path.GetFullPath(leasePath);
     }
     private bool Enter() { return Interlocked.CompareExchange(ref busy, 1, 0) == 0; }
     private void Leave() { Volatile.Write(ref busy, 0); }
@@ -35,11 +40,13 @@ internal sealed class SessionTransactionCoordinator
         id = Guid.Empty;
         if (!Enter()) return false;
         try {
-            if (!Ready()) return false;
+            using (var lease = CooperativeFileLease.TryAcquire(leasePath)) {
+            if (lease == null || !Ready()) return false;
             started.RemoveAll(x => !gate.IsActive(x));
             if (!gate.TryStartForModule(module, accounts, out id)) return false;
             started.Add(id);
             return true;
+            }
         } finally { Leave(); }
     }
     // Snapshot must be read-only. Write must not replay on failure. Verify must confirm
@@ -51,6 +58,8 @@ internal sealed class SessionTransactionCoordinator
         if (snapshot == null || write == null || verify == null) throw new ArgumentNullException();
         if (!Enter()) return Result.Busy;
         try {
+            using (var lease = CooperativeFileLease.TryAcquire(leasePath)) {
+            if (lease == null) return Result.Busy;
             if (!Ready()) return Result.RecoveryRequired;
             var reservation = gate.TryReserveTransaction(accounts);
             if (reservation == null) return Result.InUse;
@@ -75,6 +84,7 @@ internal sealed class SessionTransactionCoordinator
                     return outcome == CommitResult.VerifiedCommit ? Result.Committed : Result.RolledBack;
                 } catch { return Result.RecoveryRequired; }
             }
+            }
         } finally { Leave(); }
     }
     // Caller must hold EXTERNAL exclusive access to both DBs throughout this method,
@@ -86,6 +96,8 @@ internal sealed class SessionTransactionCoordinator
         if (verifiedReload == null) throw new ArgumentNullException(nameof(verifiedReload));
         if (!Enter()) return false;
         try {
+            using (var lease = CooperativeFileLease.TryAcquire(leasePath)) {
+            if (lease == null) return false;
             blocked = true;
             started.RemoveAll(x => !gate.IsActive(x));
             if (started.Count != 0) return false;
@@ -103,6 +115,7 @@ internal sealed class SessionTransactionCoordinator
                     blocked = false;
                     return true;
                 } catch { return false; }
+            }
             }
         } finally { Leave(); }
     }
