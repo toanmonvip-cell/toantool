@@ -1,0 +1,26 @@
+name: Schema audit synthetic verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Build_Kit/SchemaAudit/**'
+      - '.github/workflows/schema-audit.yml'
+permissions:
+  contents: read
+jobs:
+  schema-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test synthetic schema and backup
+        working-directory: Build_Kit/SchemaAudit
+        run: python -m unittest -v test_schema_audit
