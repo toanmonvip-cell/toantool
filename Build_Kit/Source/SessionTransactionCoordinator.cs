@@ -14,16 +14,26 @@ internal sealed class SessionTransactionCoordinator
     internal enum Result { Busy, InUse, NotWritten, RecoveryRequired, Committed, RolledBack }
     private readonly SessionUsageGate gate;
     private readonly RecoveryJournal journal;
-    private readonly string leasePath;
+    private readonly Func<IDisposable> acquireLease;
     private readonly List<Guid> started = new List<Guid>();
     private int busy;
     private bool blocked;
     private SessionUsageGate.TransactionReservation held;
     internal SessionTransactionCoordinator(SessionUsageGate gate, RecoveryJournal journal, string leasePath)
+        : this(gate, journal, LeaseFactory(leasePath)) { }
+
+    private static Func<IDisposable> LeaseFactory(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        return () => CooperativeFileLease.TryAcquire(fullPath);
+    }
+
+    // The public host owns the same exclusive lease throughout its entire lifetime.
+    internal SessionTransactionCoordinator(SessionUsageGate gate, RecoveryJournal journal, Func<IDisposable> acquireLease)
     {
         this.gate = gate ?? throw new ArgumentNullException(nameof(gate));
         this.journal = journal ?? throw new ArgumentNullException(nameof(journal));
-        this.leasePath = Path.GetFullPath(leasePath);
+        this.acquireLease = acquireLease ?? throw new ArgumentNullException(nameof(acquireLease));
     }
     private bool Enter() { return Interlocked.CompareExchange(ref busy, 1, 0) == 0; }
     private void Leave() { Volatile.Write(ref busy, 0); }
@@ -40,7 +50,7 @@ internal sealed class SessionTransactionCoordinator
         id = Guid.Empty;
         if (!Enter()) return false;
         try {
-            using (var lease = CooperativeFileLease.TryAcquire(leasePath)) {
+            using (var lease = acquireLease()) {
             if (lease == null || !Ready()) return false;
             started.RemoveAll(x => !gate.IsActive(x));
             if (!gate.TryStartForModule(module, accounts, out id)) return false;
@@ -58,7 +68,7 @@ internal sealed class SessionTransactionCoordinator
         if (snapshot == null || write == null || verify == null) throw new ArgumentNullException();
         if (!Enter()) return Result.Busy;
         try {
-            using (var lease = CooperativeFileLease.TryAcquire(leasePath)) {
+            using (var lease = acquireLease()) {
             if (lease == null) return Result.Busy;
             if (!Ready()) return Result.RecoveryRequired;
             var reservation = gate.TryReserveTransaction(accounts);
@@ -96,7 +106,7 @@ internal sealed class SessionTransactionCoordinator
         if (verifiedReload == null) throw new ArgumentNullException(nameof(verifiedReload));
         if (!Enter()) return false;
         try {
-            using (var lease = CooperativeFileLease.TryAcquire(leasePath)) {
+            using (var lease = acquireLease()) {
             if (lease == null) return false;
             blocked = true;
             started.RemoveAll(x => !gate.IsActive(x));

@@ -38,12 +38,12 @@ internal static class CoordinatorTests {
     static void Test(string name,Action<Fixture> f){try{using(var x=new Fixture())f(x);passed++;Console.WriteLine("PASS "+name);}catch(Exception e){failed++;Console.WriteLine("FAIL "+name+": "+e);}}
     static void MustRequireRecovery(Action action) { try { action(); } catch(RecoveryRequiredException) { return; } throw new Exception("Expected RecoveryRequiredException"); }
     // Start the actual test executable in a separate OS process.
-    static Process Child(string path,string mode) {
+    static Process Child(string path,string mode,string command="--lease-probe") {
         string exe;
         using(var current=Process.GetCurrentProcess()) exe=current.MainModule.FileName;
         string prefix=String.Equals(Path.GetFileNameWithoutExtension(exe),"dotnet",StringComparison.OrdinalIgnoreCase)
             ? "\""+Assembly.GetExecutingAssembly().Location+"\" " : "";
-        return Process.Start(new ProcessStartInfo(exe,prefix+"--lease-probe \""+path+"\" "+mode) { UseShellExecute=false });
+        return Process.Start(new ProcessStartInfo(exe,prefix+command+" \""+path+"\" "+mode) { UseShellExecute=false });
     }
     static void Probe(string path,string mode) {
         using(var p=Child(path,mode)) {
@@ -62,8 +62,76 @@ internal static class CoordinatorTests {
             return 6;
         }
     }
+    static bool OpenHost(Fixture x,Func<bool> verify,out RecoveryHost host) {
+        return RecoveryHost.TryOpen(x.Lease,x.Side,"synthetic",Open,verify,out host);
+    }
+    static RecoveryCommitOutcome HostWrite(Fixture x,int value) {
+        x.Write(value);return RecoveryCommitOutcome.VerifiedCommit;
+    }
+    static RecoveryTransactionResult HostSave(RecoveryHost host,Fixture x,int value) {
+        return host.Execute(A,()=>value,v=>HostWrite(x,v),(v,r)=>x.Verify(v,C.CommitResult.VerifiedCommit));
+    }
+    static void PauseCrash(string root,string point) {
+        File.WriteAllText(Path.Combine(root,"crash.ready"),point);
+        Thread.Sleep(Timeout.Infinite);
+        throw new Exception("Expected parent to terminate child");
+    }
+    static int CrashChild(string[] args) {
+        if(args.Length!=3)return 2;
+        string root=args[1],point=args[2];
+        string main=Path.Combine(root,"main.sqlite");
+        RecoveryHost host;
+        if(!RecoveryHost.TryOpen(Path.Combine(root,"dataset.lock"),Path.Combine(root,"recovery.sqlite"),
+            "synthetic",Open,()=>{using(var db=Open(main))return db.Query("PRAGMA integrity_check")[0][0]=="ok";},out host))return 7;
+        int memory=73;
+        var result=host.Execute(A,()=>{
+            if(point=="snapshot")PauseCrash(root,point);
+            return 99;
+        },v=>{
+            if(point=="reserved")PauseCrash(root,point);
+            using(var db=Open(main)){
+                db.Execute("BEGIN IMMEDIATE");
+                db.Execute("UPDATE records SET value=@p0",v.ToString());
+                if(point=="uncommitted")PauseCrash(root,point);
+                db.Execute("COMMIT");
+            }
+            if(point=="committed")PauseCrash(root,point);
+            return RecoveryCommitOutcome.VerifiedCommit;
+        },(v,r)=>{
+            using(var db=Open(main))memory=Int32.Parse(db.Query("SELECT value FROM records")[0][0]);
+            if(memory!=v)return false;
+            if(point=="published")PauseCrash(root,point);
+            return true;
+        });
+        if(result!=RecoveryTransactionResult.Committed)return 8;
+        if(point=="acknowledged")PauseCrash(root,point);
+        return 9;
+    }
+    static void CrashScenario(Fixture x,string point,int expected,bool pending) {
+        using(var p=Child(x.Root,point,"--crash-probe")){
+            try{
+                var timer=Stopwatch.StartNew();
+                string signal=Path.Combine(x.Root,"crash.ready");
+                while(!File.Exists(signal) && !p.HasExited && timer.ElapsedMilliseconds<15000)Thread.Sleep(25);
+                Eq(File.Exists(signal),true);Eq(p.HasExited,false);
+                Probe(x.Lease,"busy");
+            }finally{
+                if(!p.HasExited){p.Kill();if(!p.WaitForExit(10000))throw new Exception("Crash child did not exit");}
+            }
+        }
+        Eq(x.Read(),expected);
+        Eq(x.Journal.Pending()!=null,pending);
+        bool reloaded=false;
+        RecoveryHost host;
+        Eq(OpenHost(x,()=>{reloaded=true;using(var db=Open(x.MainDb))Eq(db.Query("PRAGMA integrity_check")[0][0],"ok");return x.Reload();},out host),true);
+        try{
+            Eq(reloaded,true);Eq(x.Memory,expected);Eq(x.Journal.Pending(),null);
+            Eq(HostSave(host,x,101),RecoveryTransactionResult.Committed);
+            Eq(x.Read(),101);
+        }finally{Eq(host.TryClose(),true);}
+    }
     static int Main(string[] args){
-        if(args.Length!=0) return args[0]=="--lease-probe"?ChildMain(args):2;
+        if(args.Length!=0)return args[0]=="--lease-probe"?ChildMain(args):args[0]=="--crash-probe"?CrashChild(args):2;
         Console.WriteLine("ARCH "+(Environment.Is64BitProcess?"x64":"x86"));
         Test("commit publish clears marker",x=>{Eq(x.Save(99),C.Result.Committed);Eq(x.Read(),99);Eq(x.Memory,99);Eq(x.Journal.Pending(),null);Guid id;Eq(x.Coord.TryStart("m",A,out id),true);});
         Test("active worker prevents write",x=>{Guid id;Eq(x.Coord.TryStart("m",A,out id),true);Eq(x.Save(99),C.Result.InUse);Eq(x.Read(),73);Eq(x.Journal.Pending(),null);});
@@ -139,6 +207,41 @@ internal static class CoordinatorTests {
             Eq(x.Coord.ReconcileUnderExclusiveOwnership(()=>{called=true;return true;}),false);
             Eq(called,false);Eq(File.Exists(x.Lease),false);Eq(x.Read(),73);
         });
+        Test("public host owns dataset through all worker tokens and shutdown",x=>{
+            RecoveryHost host;Eq(OpenHost(x,x.Reload,out host),true);
+            Guid id;Eq(host.TryStartWorker("module",A,out id),true);
+            var work=host.TryEnterWork(id);Eq(work!=null,true);
+            var stop=host.BeginStop(id);Eq(stop!=null,true);
+            Eq(host.TryEnterWork(id),null);host.WorkerExited(id,true);
+            Eq(host.TryClose(),false);Probe(x.Lease,"busy");
+            Eq(HostSave(host,x,99),RecoveryTransactionResult.InUse);
+            Eq(x.Save(99),C.Result.Busy);
+            stop.Dispose();Eq(host.TryClose(),false);work.Dispose();
+            Eq(host.IsWorkerActive(id),false);Eq(HostSave(host,x,99),RecoveryTransactionResult.Committed);
+            Eq(host.TryClose(),true);Probe(x.Lease,"free");
+            Eq(host.TryStartWorker("module",A,out id),false);
+        });
+        Test("public host startup always validates and failed reload preserves marker",x=>{
+            x.Journal.Reserve();RecoveryHost host;Eq(OpenHost(x,()=>false,out host),false);
+            Eq(host,null);Eq(x.Journal.Pending()!=null,true);Probe(x.Lease,"free");
+            Eq(OpenHost(x,x.Reload,out host),true);Eq(x.Journal.Pending(),null);
+            RecoveryHost duplicate;bool invoked=false;
+            Eq(OpenHost(x,()=>{invoked=true;return true;},out duplicate),false);Eq(invoked,false);
+            Eq(host.TryClose(),true);
+            Eq(OpenHost(x,()=>false,out host),false);Eq(host,null);Probe(x.Lease,"free");
+        });
+        Test("public host blocks reentrant close and unknown transaction requires reconciliation",x=>{
+            RecoveryHost host;Eq(OpenHost(x,x.Reload,out host),true);
+            Eq(host.Execute(A,()=>99,v=>{Eq(host.TryClose(),false);return RecoveryCommitOutcome.Unknown;},(v,r)=>true),RecoveryTransactionResult.RecoveryRequired);
+            Eq(host.TryClose(),false);Probe(x.Lease,"busy");Eq(host.Reconcile(x.Reload),true);
+            Eq(host.TryClose(),true);Probe(x.Lease,"free");
+        });
+        Test("crash during snapshot before marker",x=>CrashScenario(x,"snapshot",73,false));
+        Test("crash after durable marker before write",x=>CrashScenario(x,"reserved",73,true));
+        Test("crash during uncommitted SQLite transaction",x=>CrashScenario(x,"uncommitted",73,true));
+        Test("crash after business commit before publish",x=>CrashScenario(x,"committed",99,true));
+        Test("crash during publish before marker acknowledgement",x=>CrashScenario(x,"published",99,true));
+        Test("crash after acknowledgement before clean shutdown",x=>CrashScenario(x,"acknowledged",99,false));
         Console.WriteLine("RESULT "+passed+" passed, "+failed+" failed");return failed==0?0:1;
     }
 }

@@ -15,6 +15,7 @@
     <Compile Include="../Source/SessionUsageGate.cs" Link="SessionUsageGate.cs" />
     <Compile Include="../Source/RecoveryJournal.cs" Link="RecoveryJournal.cs" />
     <Compile Include="../Source/CooperativeFileLease.cs" Link="CooperativeFileLease.cs" />
+    <Compile Include="../Source/RecoveryHost.cs" Link="RecoveryHost.cs" />
     <Compile Include="../Source/SessionTransactionCoordinator.cs" Link="SessionTransactionCoordinator.cs" />
     <Compile Include="../Source/CoordinatorTests.cs" Link="CoordinatorTests.cs" />
     <Compile Include="WindowsSqliteTestConnection.cs" />

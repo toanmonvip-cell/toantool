@@ -22,6 +22,6 @@ set -e
 [[ "${status[0]}" == 0 && "${status[1]}" == 0 ]] || fail 'TEST FAILED: nonzero test process or log status' 30
 pass_count=$(grep -c '^PASS ' "$out" || true)
 fail_count=$(grep -c '^FAIL ' "$out" || true)
-[[ "$pass_count" == 25 && "$fail_count" == 0 ]] || fail "TEST FAILED: expected 25 PASS, got $pass_count PASS / $fail_count FAIL" 31
-grep -Fxq 'RESULT 25 passed, 0 failed' "$out" || fail 'TEST FAILED: result summary missing' 32
-printf '%s\n' 'PASS: compiled .NET 10 test harness; 25/25 synthetic tests passed.' 'Not a Client build or Windows runtime verification.'
+[[ "$pass_count" == 34 && "$fail_count" == 0 ]] || fail "TEST FAILED: expected 34 PASS, got $pass_count PASS / $fail_count FAIL" 31
+grep -Fxq 'RESULT 34 passed, 0 failed' "$out" || fail 'TEST FAILED: result summary missing' 32
+printf '%s\n' 'PASS: compiled .NET 10 test harness; 34/34 synthetic tests passed.' 'Not a Client build or Windows runtime verification.'

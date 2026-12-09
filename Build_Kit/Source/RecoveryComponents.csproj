@@ -12,6 +12,7 @@
     <Compile Include="SessionUsageGate.cs" />
     <Compile Include="RecoveryJournal.cs" />
     <Compile Include="CooperativeFileLease.cs" />
+    <Compile Include="RecoveryHost.cs" />
     <Compile Include="SessionTransactionCoordinator.cs" />
     <Reference Include="System.Data" />
   </ItemGroup>
