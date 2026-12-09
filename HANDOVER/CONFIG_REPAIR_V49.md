@@ -1,0 +1,3 @@
+# Compiler configuration repair
+
+On mrtoan, copied v49 baseline to ToolToan-BuildTools/v49-config-repair-aa578f4c. Changed only AppManager.csproj: removed stale ApplicationConfig entries for absent AppManager.exe.config and set AppConfig to existing app.config. Verified 33 tracked project files and two dependency files unchanged by SHA256. New project SHA256 9B96540451517068D07356019CB168C6E898EC9B8D507C7BC0C41600E7EA0418. Actual SDK 10 Release x86 build: 16 errors, 1660 warnings, elapsed 6.97 seconds. No C# compiler repair established as behavior-preserving. No license checks altered, no recovered client executed, no final EXE. Original baseline preserved. This patch addresses configuration only, not Client integration.
