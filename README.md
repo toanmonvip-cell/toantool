@@ -1,4 +1,4 @@
-# TOANTOOL — Stage 133
+# TOANTOOL — Stage 134.0
 
 **Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
 
@@ -20,3 +20,6 @@ Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn ch�
 
 ## Stage 133
 [Current checkpoint](HANDOVER/STAGE133.md). [Verified independent Windows acceptance build](https://github.com/toanmonvip-cell/toantool/actions/runs/48344214679). [Local live-license test script](CloudflareClient/Acceptance/Test-LiveLicense.ps1). Original Client release remains blocked.
+
+## Stage 134.0
+[Positive user-side license acceptance](HANDOVER/STAGE134.md): independent WinForms client displayed AUTHORIZED on 2026-12-09. Saved-key restoration and license lifecycle tests remain pending. Original AppManager integration remains outstanding.
