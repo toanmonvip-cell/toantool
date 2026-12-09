@@ -1,4 +1,4 @@
-# TOANTOOL — Stage 130.1
+# TOANTOOL — Stage 131
 
 **Điểm tiếp tục dự án:** [Hồ sơ bàn giao đầy đủ](HANDOVER/PROJECT_STATE_VI.md).
 
@@ -11,3 +11,6 @@
 Mục tiêu: TOOLTOAN_CLOUDFLARE_EDITION.exe. Chưa phát hành Client hoàn chỉnh. Đã nhận v51/v52; chưa build v52. Giữ bản sao lưu riêng của các ZIP vì repository Public không lưu toàn bộ archive. Không lưu secret, key khách hàng hoặc database riêng vào GitHub.
 
 Để tiếp tục trong cuộc trò chuyện mới: cung cấp link repository này, yêu cầu đọc HANDOVER/PROJECT_STATE_VI.md và đính kèm bản v52 riêng đã xác minh hash nếu cần build Client.
+
+## Stage 131 — kiểm tra baseline
+[Đọc báo cáo kiểm tra v52 mới nhất](HANDOVER/STAGE131.md). Đã kiểm tra CRC, cấu trúc solution, dependency, sai lệch cấu hình. Windows Offline, chưa có kết quả build v52.
