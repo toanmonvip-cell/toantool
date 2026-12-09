@@ -7,11 +7,12 @@
     <PlatformTarget Condition="'$(PlatformTarget)' == ''">x64</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <AssemblyName>WindowsRecoveryTests</AssemblyName>
+    <SQLiteVersion Condition="'$(SQLiteVersion)' == ''">1.0.119</SQLiteVersion>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <PackageReference Include="System.Data.SQLite.Core" Version="$(SQLiteVersion)" />
     <Compile Include="../Source/SessionUsageGate.cs" Link="SessionUsageGate.cs" />
     <Compile Include="../Source/RecoveryJournal.cs" Link="RecoveryJournal.cs" />
     <Compile Include="../Source/CooperativeFileLease.cs" Link="CooperativeFileLease.cs" />

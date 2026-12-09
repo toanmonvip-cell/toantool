@@ -1,0 +1,4 @@
+# v52 dependency verification — Stage 135 follow-up
+This workflow compares three previously recorded v52 SQLite DLL SHA-256 fingerprints with bytes downloaded from the NuGet package declared by v52's nuspec, and independently builds/runs the existing 34 synthetic recovery cases per architecture against System.Data.SQLite.Core 1.0.118. The default 1.0.119 version in the normal recovery workflow is unchanged.
+
+Only the public package is downloaded/executed in isolated CI; no AppManager binary, recovered source, customer database, or secrets are uploaded or executed. Hash equality confirms byte identity against the fetched package, not all rights or runtime safety; mismatch must be investigated without replacing files automatically. This does not validate OfflineHost, licensing DLL, QLTK original schema, or actual AppManager. Results pending CI; no original Client build or integration performed. mrtoan offline at check.
