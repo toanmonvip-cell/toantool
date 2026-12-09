@@ -1,0 +1,10 @@
+--- a/src/worker.mjs
++++ b/src/worker.mjs
+@@ -167,6 +167,7 @@
+     if(r.reason==="rate_limited") return rateDenied();
+     if(!r.ok) return json(r,403);
+     const manifest=path.endsWith("/manifest");
++    if (!env.RELEASES || typeof env.RELEASES.get !== "function") return json({ok:false,reason:"release_not_configured"},503);
+     const object=await env.RELEASES.get((product===DEFAULT_PRODUCT?"":"products/"+product+"/")+(manifest?"manifest.json":"release.zip"));
+     if(!object) return json({ok:false,reason:"release_not_found"},404);
+     return new Response(object.body,{headers:{"Content-Type":manifest?"application/json":"application/zip","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff",...(manifest?{}:{"Content-Disposition":"attachment; filename=release.zip"})}});
