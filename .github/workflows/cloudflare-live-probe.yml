@@ -1,0 +1,42 @@
+name: Stage 129 public staging probe
+on:
+  push:
+    branches: [stage-128-cloudflare-client]
+    paths:
+      - 'CloudflareClient/LiveProbe/**'
+      - '.github/workflows/cloudflare-live-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    env:
+      STAGING_ORIGIN: https://tt-staging-toan2026-api.solitary-flower-5827.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build public API probe
+        shell: pwsh
+        run: |
+          dotnet build CloudflareClient/LiveProbe/ToolToan.LiveProbe.csproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Inspect compiled DLL
+        shell: pwsh
+        run: |
+          $dll = 'CloudflareClient/LiveProbe/bin/Release/net472/ToolToan.Transport.dll'
+          $pe = [IO.File]::ReadAllBytes((Resolve-Path $dll))
+          $offset = [BitConverter]::ToInt32($pe,60)
+          if ([BitConverter]::ToUInt32($pe,$offset) -ne 0x4550 -or [BitConverter]::ToUInt16($pe,$offset+4) -ne 0x14c -or [BitConverter]::ToUInt16($pe,$offset+24) -ne 0x10b) { throw 'Not PE32 x86' }
+          $assembly = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $dll))
+          if ($assembly.Name -ne 'ToolToan.Transport') { throw 'Unexpected assembly' }
+          Write-Host 'PASS PE32 x86 managed DLL'
+          Get-FileHash $dll -Algorithm SHA256
+      - name: Probe staging without credentials
+        shell: pwsh
+        run: |
+          & ./CloudflareClient/LiveProbe/bin/Release/net472/ToolToan.LiveProbe.exe $env:STAGING_ORIGIN
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
