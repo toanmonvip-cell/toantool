@@ -52,7 +52,12 @@ namespace ToolToan.Cloudflare {
   }
   async void Tick(object state) { await PollAsync().ConfigureAwait(false); }
   internal async Task PollAsync() {
-   if(!await gate.WaitAsync(0).ConfigureAwait(false)) return;
+   if(!await gate.WaitAsync(0).ConfigureAwait(false)) {
+    bool expired;
+    lock(sync) { expired=!closed && key!=null && elapsed()>=deadline; }
+    if(expired) Invalidate("lease_expired");
+    return;
+   }
    try {
     string current; long started=elapsed(); bool expired;
     lock(sync) { if(closed||key==null) return; expired=started>=deadline; if(!expired&&started<nextCheck) return; current=key; }

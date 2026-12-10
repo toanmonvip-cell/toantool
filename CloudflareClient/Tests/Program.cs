@@ -36,8 +36,19 @@ class Program {
     Assert(s.ActivateAsync(key).GetAwaiter().GetResult().Ok,"Activation");time=900000;s.PollAsync().GetAwaiter().GetResult();
     Assert(!s.IsAuthorized&&s.AccessToken.IsCancellationRequested,"Offline not denied");Console.WriteLine("PASS network failure");
    }
+   time=0;calls=0;
+   var pending=new TaskCompletionSource<LicenseClient.Result>();
+   using(var s=new LicenseSession(store,(k,d,a)=>++calls==1?Task.FromResult(Allowed()):pending.Task,()=>time)){
+    Assert(s.ActivateAsync(key).GetAwaiter().GetResult().Ok,"Activation");
+    time=900000;var refresh=s.PollAsync();Assert(!refresh.IsCompleted,"Expected pending refresh");
+    time=930000;s.PollAsync().GetAwaiter().GetResult();
+    Assert(!s.IsAuthorized&&s.AccessToken.IsCancellationRequested,"Pending refresh must not delay expiry cancellation");
+    pending.SetResult(Allowed());refresh.GetAwaiter().GetResult();
+    Assert(!s.IsAuthorized&&s.AccessToken.IsCancellationRequested,"Late response reopened expired session");
+    Console.WriteLine("PASS expiry during pending refresh");
+   }
    store.ClearKey();Assert(store.ReadKey()==null,"Clear key");Console.WriteLine("PASS clear key");
-   Console.WriteLine("RESULT 7 passed, 0 failed");return 0;
+   Console.WriteLine("RESULT 8 passed, 0 failed");return 0;
   }catch(Exception e){Console.Error.WriteLine(e.GetType().Name+": "+e.Message);return 1;}
   finally{if(Directory.Exists(root))Directory.Delete(root,true);}
  }
