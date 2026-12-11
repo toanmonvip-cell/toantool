@@ -1,0 +1,40 @@
+name: TOOLTOAN startup launcher x86
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CloudflareClient/XiangLauncher/**'
+      - '.github/workflows/xiang-launcher.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build launcher
+        shell: pwsh
+        run: |
+          dotnet build CloudflareClient/XiangLauncher/ToolToan.Launcher.csproj -c Release --nologo -o launcher-output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify architecture and simulated launch gate
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path launcher-output/TOOLTOAN.Launcher.exe
+          $pe = [IO.File]::ReadAllBytes($exe)
+          $p = [BitConverter]::ToInt32($pe,60)
+          if ([BitConverter]::ToUInt32($pe,$p) -ne 0x4550 -or [BitConverter]::ToUInt16($pe,$p+4) -ne 0x14c -or [BitConverter]::ToUInt16($pe,$p+24) -ne 0x10b) { throw 'Expected PE32 x86' }
+          $proc = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw "Self-test exit $($proc.ExitCode)" }
+          Write-Host 'PASS PE32 x86, simulated valid/denied/expired/null/cancelled/error gates and form construction'
+          Get-ChildItem launcher-output -File | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TOOLTOAN-V7.20-KEY-LAUNCHER-x86
+          path: launcher-output/
+          if-no-files-found: error
