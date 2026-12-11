@@ -55,7 +55,7 @@ namespace ToolToan.XiangLauncher {
    var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(22)};
    for(int i=0;i<6;i++)layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
    layout.Controls.Add(new Label{Text="TOOLTOAN",Font=new Font(Font.FontFamily,18,FontStyle.Bold),AutoSize=true});
-   layout.Controls.Add(new Label{Text="Xác thực trực tuyến trước khi mở Tool Xiang",AutoSize=true});
+   layout.Controls.Add(new Label{Text="Xác thực trực tuyến để mở TOAN V7.20",AutoSize=true});
    layout.Controls.Add(key);layout.Controls.Add(remember);layout.Controls.Add(enter);layout.Controls.Add(status);
    Controls.Add(layout);AcceptButton=enter;
    enter.Click+=async(s,e)=>await AuthenticateAsync();
