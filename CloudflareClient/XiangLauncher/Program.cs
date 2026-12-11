@@ -66,8 +66,8 @@ namespace ToolToan.XiangLauncher {
    if(busy||closing)return;
    var value=key.Text.Trim();var retain=remember.Checked;
    if(!System.Text.RegularExpressions.Regex.IsMatch(value,@"\ATT-[a-f0-9]{64}\z")){status.Text="Key không đúng định dạng.";return;}
-   var target=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Tool Xiang.exe");
-   if(!File.Exists(target)){status.Text="Không tìm thấy Tool Xiang.exe cạnh Launcher.";return;}
+   var target=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Client","Tool Xiang.exe");
+   if(!File.Exists(target)){status.Text="Không tìm thấy Client\\Tool Xiang.exe. Hãy giải nén đầy đủ gói.";return;}
    busy=true;enter.Enabled=false;key.Enabled=false;remember.Enabled=false;status.Text="Đang xác thực với máy chủ...";
    try {
     using(var client=new LicenseClient(Origin)) {
