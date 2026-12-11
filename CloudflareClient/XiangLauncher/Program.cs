@@ -50,14 +50,29 @@ namespace ToolToan.XiangLauncher {
   internal LauncherForm(LicenseStore store) {
    this.store=store;
    Text="TOOLTOAN V7.20 — Kích hoạt";
-   StartPosition=FormStartPosition.CenterScreen; ClientSize=new Size(510,270);
+   StartPosition=FormStartPosition.CenterScreen; ClientSize=new Size(730,300);
    FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false; Font=new Font("Segoe UI",10);
-   var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(22)};
+   BackColor=Color.FromArgb(250,250,250);
+   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+   var outer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(18)};
+   outer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,245));
+   outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+   var logo=new PictureBox{Name="ToanBrand",Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Margin=new Padding(0,0,18,0),BackColor=Color.FromArgb(25,25,25)};
+   var logoPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"TOAN_BRAND.png");
+   try {
+    if(File.Exists(logoPath)) {
+     using(var image=Image.FromFile(logoPath))logo.Image=new Bitmap(image);
+    }
+   } catch(ArgumentException) {} catch(IOException) {}
+   if(logo.Image==null && Icon!=null)logo.Image=Icon.ToBitmap();
+   logo.Disposed+=(s,e)=>{if(logo.Image!=null)logo.Image.Dispose();};
+   var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(6,4,0,0)};
    for(int i=0;i<6;i++)layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-   layout.Controls.Add(new Label{Text="TOOLTOAN",Font=new Font(Font.FontFamily,18,FontStyle.Bold),AutoSize=true});
-   layout.Controls.Add(new Label{Text="Xác thực trực tuyến để mở TOAN V7.20",AutoSize=true});
+   layout.Controls.Add(new Label{Text="TOAN V7.20",Font=new Font(Font.FontFamily,20,FontStyle.Bold),ForeColor=Color.FromArgb(13,48,127),AutoSize=true});
+   layout.Controls.Add(new Label{Text="Xác thực trực tuyến để mở phần mềm",AutoSize=true});
+   enter.BackColor=Color.FromArgb(13,48,127);enter.ForeColor=Color.White;enter.FlatStyle=FlatStyle.Flat;
    layout.Controls.Add(key);layout.Controls.Add(remember);layout.Controls.Add(enter);layout.Controls.Add(status);
-   Controls.Add(layout);AcceptButton=enter;
+   outer.Controls.Add(logo,0,0);outer.Controls.Add(layout,1,0);Controls.Add(outer);AcceptButton=enter;
    enter.Click+=async(s,e)=>await AuthenticateAsync();
    Shown+=(s,e)=>{try{saved=store.ReadKey();if(!string.IsNullOrEmpty(saved)){key.Text=saved;status.Text="Đã lưu key. Bấm xác thực để mở tool.";}}catch{status.Text="Không đọc được key đã lưu. Hãy nhập lại key.";}};
    FormClosing+=(s,e)=>{closing=true;};
@@ -103,7 +118,7 @@ namespace ToolToan.XiangLauncher {
    try {await LaunchGate.TryOpenAsync(()=>Task.FromException<LicenseClient.Result>(new IOException("network")),()=>false,open);return 7;}catch(IOException){}
    if(launches!=1)return 8;
    var root=Path.Combine(Path.GetTempPath(),"ToolToan-launcher-test-"+Guid.NewGuid().ToString("N"));
-   try {using(var form=new LauncherForm(new LicenseStore(root))){form.CreateControl();}}
+   try {using(var form=new LauncherForm(new LicenseStore(root))){form.CreateControl();var branding=form.Controls.Find("ToanBrand",true);if(branding.Length!=1||!(branding[0] is PictureBox)||((PictureBox)branding[0]).Image==null||form.Icon==null)return 9;}}
    finally{if(Directory.Exists(root))Directory.Delete(root,true);}
    return 0;
   }

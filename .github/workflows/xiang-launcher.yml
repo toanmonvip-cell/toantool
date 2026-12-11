@@ -31,30 +31,10 @@ jobs:
           if ([BitConverter]::ToUInt32($pe,$p) -ne 0x4550 -or [BitConverter]::ToUInt16($pe,$p+4) -ne 0x14c -or [BitConverter]::ToUInt16($pe,$p+24) -ne 0x10b) { throw 'Expected PE32 x86' }
           $proc = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
           if ($proc.ExitCode -ne 0) { throw "Self-test exit $($proc.ExitCode)" }
-          Write-Host 'PASS PE32 x86, simulated valid/denied/expired/null/cancelled/error gates and form construction'
+          Write-Host 'PASS PE32 x86, simulated valid/denied/expired/null/cancelled/error gates and branded form construction'
           Get-ChildItem launcher-output -File | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize
       - uses: actions/upload-artifact@v4
         with:
           name: TOOLTOAN-V7.20-STARTUP-x86
           path: launcher-output/
-          if-no-files-found: error
-
-  net48-offline:
-    runs-on: windows-2025
-    timeout-minutes: 8
-    steps:
-      - name: Download official Microsoft redistributable and verify signature
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path prerequisites -Force | Out-Null
-          $dest = Join-Path $PWD 'prerequisites/NDP48-x86-x64-AllOS-ENU.exe'
-          Invoke-WebRequest -Uri 'https://download.microsoft.com/download/f/3/a/f3a6af84-da23-40a5-8d1c-49cc10c8e76f/NDP48-x86-x64-AllOS-ENU.exe' -OutFile $dest
-          $signature = Get-AuthenticodeSignature -FilePath $dest
-          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Microsoft signature verification failed' }
-          Write-Host "Valid Microsoft Authenticode signature"
-          Get-FileHash -Path $dest -Algorithm SHA256 | Format-List
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Microsoft-NET-Framework-4.8-offline
-          path: prerequisites/
           if-no-files-found: error
