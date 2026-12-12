@@ -1,0 +1,26 @@
+name: Obtain public CFR Java decompiler
+on:
+  push:
+    branches: [recovery/decompiler-tools]
+    paths: ['.github/workflows/recovery-cfr.yml']
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download public Maven artifact
+        shell: bash
+        run: |
+          curl --fail --location --retry 2 --max-time 60 -o cfr-0.152.jar https://repo.maven.apache.org/maven2/org/benf/cfr/0.152/cfr-0.152.jar
+          echo '8a85ada8cec494121246805a5562b82b  cfr-0.152.jar' | md5sum -c -
+          sha256sum cfr-0.152.jar > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-cfr-0.152
+          path: |
+            cfr-0.152.jar
+            SHA256SUMS
+          retention-days: 1
+          if-no-files-found: error
