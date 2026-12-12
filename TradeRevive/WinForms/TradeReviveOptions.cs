@@ -31,10 +31,15 @@ internal static class TradeReviveOptions
         var choice = new Dictionary<string,string>();
         Save(box, choice);
         box.SelectedIndexChanged += (sender, args) => {
-            if (!box.Disposing && !box.IsDisposed && box.SelectedIndex >= 0)
+            if (!box.Disposing && !box.IsDisposed)
             {
                 choice.Clear();
-                Save(box, choice);
+                if (box.SelectedIndex < 0)
+                {
+                    choice[ModeKey] = "LEGACY";
+                    choice[VillageKey] = "0";
+                }
+                else Save(box, choice);
             }
         };
         EventHandler apply = (sender, args) => {
@@ -44,8 +49,8 @@ internal static class TradeReviveOptions
             // opt-in through a native delay that disagrees with this selection.
             var parts = serialized.Split(';');
             string mode = choice[ModeKey];
-            if (mode != "LEGACY" && (!parts.Contains("db_hs=" + choice["db_hs"])
-                || !parts.Contains("db_hs_sec=" + choice["db_hs_sec"]))) mode = "LEGACY";
+            if (mode != "LEGACY" && (!MatchesOnce(parts, "db_hs", choice["db_hs"])
+                || !MatchesOnce(parts, "db_hs_sec", choice["db_hs_sec"]))) mode = "LEGACY";
             var kept = parts.Where(v => !v.StartsWith(ModeKey + "=", StringComparison.Ordinal)
                 && !v.StartsWith(VillageKey + "=", StringComparison.Ordinal));
             result.SetValue(form, string.Join(";", kept) + ";" + ModeKey + "=" + mode
@@ -55,7 +60,14 @@ internal static class TradeReviveOptions
         return box;
     }
 
-    // Called once for the trade panel, before B.c loads a character's settings.
+    static bool MatchesOnce(string[] parts, string key, string value)
+    {
+        string prefix = key + "=";
+        return parts.Count(part => part.StartsWith(prefix, StringComparison.Ordinal)) == 1
+            && parts.Contains(prefix + value);
+    }
+
+    // Called once after the native trade panel has been created.
     internal static void Attach(ComboBox box)
     {
         if (box == null || box.Sorted || box.Items.Count != 3)

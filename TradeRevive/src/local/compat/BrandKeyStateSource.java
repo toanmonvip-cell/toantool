@@ -17,7 +17,7 @@ import mod.ModAutoTradeV3;
  * Discard both observer and hooks on session replacement. No payment authority:
  * gems=-1 until spendable balance and transaction provenance are verified.
  */
-public final class BrandKeyStateSource implements TradeGemHooks.StateSource {
+public final class BrandKeyStateSource implements TradeGemHooks.StateSource, AutoCloseable {
     private final Thread thread = Thread.currentThread();
     private final long start = System.nanoTime();
     private final i1liII11l1IIi1l11III1 session;
@@ -79,7 +79,15 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource {
         }
     }
 
-    @Override public State current() {
+    // Logout can precede replacement of the socket, reader or player.
+    // Close only this binding. The codec belongs to the Client and may already
+    // hold a newer login's settings when an old logout callback arrives.
+    @Override public synchronized void close() {
+        invalid = true;
+        sawAlive = wasDead = false;
+    }
+
+    @Override public synchronized State current() {
         if (Thread.currentThread() != thread) return null;
         long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         if (invalid || !sameSession()) return retire(now);
