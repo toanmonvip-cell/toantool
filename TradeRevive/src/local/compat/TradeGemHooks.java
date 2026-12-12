@@ -51,6 +51,9 @@ public final class TradeGemHooks {
     }
     TradeGemHooks(StateSource source,DialogPort dialog) {
         if(source==null||dialog==null)throw new IllegalArgumentException();
+        // Observation cannot establish spending authority or suppress legacy actions.
+        if (source instanceof BrandKeyStateSource)
+            throw new IllegalArgumentException("Brand Key balance and dialog origin unverified");
         this.source=source;this.dialog=dialog;this.thread=Thread.currentThread();
     }
     /** true = skip only legacy revive branch for this tick, not an instruction to restart trade. */

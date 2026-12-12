@@ -20,9 +20,11 @@ with ZipFile(sys.argv[1]) as package:
                 runtime.extract(item, target)
 PY
 java -jar "$2" -1.8 -encoding UTF-8 -bootclasspath "$tmp/rt.jar" \
-  -cp "$tmp/bundles/core.jar" -d "$tmp/classes" "$here/src" "$here/tests"
+  -cp "$tmp/bundles/core.jar:$tmp/bundles/mod-auto-dibuon.jar:$tmp/bundles/mod-auto-farm.jar" -d "$tmp/classes" "$here/src" "$here/tests"
 cd "$tmp"
 for test in local.compat.{GemReviveFlow,GemReviveBridge,TradeGemHooks}Test \
     IIlIiIliiiillIi1lilii1lill1I.NativeDialogTest; do
     timeout 30 java -Xverify:all -Djava.awt.headless=true -cp 'classes:bundles/*' "$test"
 done
+timeout 30 java -Xverify:all -Djava.awt.headless=true -cp 'classes:bundles/*' \
+    local.compat.TradeGemHooksTest --client-config

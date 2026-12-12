@@ -14,7 +14,36 @@ public final class TradeGemHooksTest {
         public boolean confirm(Object selection){if(selection!=current)return false;confirms++;return true;}
         void set(Owner o,Mode m,long ms,long id,boolean dead,int gems){s=new State(o,m,true,true,true,dead,ms,id,gems);}
     }
-    public static void main(String[] args){
+    // Run in a fresh process. These calls exercise the supplied core.jar directly.
+    private static void checkClientConfig() throws Exception {
+        if (BrandKeyStateSource.bind() != null) throw new AssertionError("bound without login");
+        LoginCodec.frame("MODS_BOOT|db_hs=1;db_hs_sec=5;cfg_revive_seconds=5");
+        requireMode(Mode.LEGACY);
+        if (LoginCodec.reviveDelayMillis() != 5000) throw new AssertionError("Farm delay");
+        for (Mode mode : new Mode[]{Mode.GEM_1, Mode.GEM_5, Mode.GEM_10}) {
+            LoginCodec.frame("MODS_SCOPED|autobuon|cfg_trade_gem_revive=" + mode.name());
+            requireMode(mode);
+            LoginCodec.frame("MODS_SCOPED|buon|db_hs_sec=10");
+            requireMode(mode);
+            LoginCodec.frame("MODS_SCOPED|buon|cfg_trade_gem_revive=LEGACY");
+            requireMode(Mode.LEGACY);
+        }
+        LoginCodec.frame("MODS|cfg_trade_gem_revive=GEM_10");
+        requireMode(Mode.GEM_10);
+        LoginCodec.frame("MODS_BOOT|db_hs_sec=10");
+        requireMode(Mode.LEGACY);
+        System.out.println("PASS: disconnected binding and real LoginCodec full/scoped config in memory");
+    }
+
+    private static void requireMode(Mode expected) {
+        if (BrandKeyStateSource.configuredMode() != expected) throw new AssertionError(expected);
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("--client-config")) {
+            checkClientConfig();
+            return;
+        }
         for(Owner o:new Owner[]{Owner.TRADE,Owner.TRADE_V3})for(Mode m:new Mode[]{Mode.GEM_1,Mode.GEM_5,Mode.GEM_10}){
             Fixture f=new Fixture();long d=m==Mode.GEM_1?1000:m==Mode.GEM_5?5000:10000;
             f.set(o,Mode.LEGACY,0,1,true,9);check(!f.hooks.tickFromTrade()&&!f.hooks.tickFromTradeV3());check(!f.hooks.suppressSharedFarmRevive()&&f.inspections==0);
