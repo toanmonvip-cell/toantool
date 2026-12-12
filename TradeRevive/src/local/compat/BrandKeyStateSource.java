@@ -93,10 +93,14 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource {
             mode = configuredMode();
             enabled = owner != Owner.NONE && LoginCodec.automationEnabled();
         }
+        long displayed = player.I1lIl1l11lilIll111I11IIiIi;
         int status = player.IlIIl1I1IIIililIil1iiI;
         boolean dead = status == 4;
         boolean hasHealth = player.ilIII1111l1i1liIil11 > 0;
         boolean alive = !dead && hasHealth;
+        // The client stores this as a long. Preserve its width, and do not
+        // report an unstable read as a balance on the 32-bit client.
+        if (displayed < 0 || displayed != player.I1lIl1l11lilIll111I11IIiIi) displayed = -1L;
         if (!sameSession()) return retire(now);
         if (mode == null || status != player.IlIIl1I1IIIililIil1iiI
                 || dead == hasHealth || (old && v3))
@@ -104,7 +108,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource {
         if (alive) sawAlive = true;
         if (dead && !wasDead && sawAlive) episode++;
         wasDead = dead;
-        return new State(owner, mode, enabled, true, sawAlive, dead, now, dead ? episode : 0, -1);
+        return new State(owner, mode, enabled, true, sawAlive, dead, now, dead ? episode : 0, -1, displayed);
     }
 
     private State retire(long now) {

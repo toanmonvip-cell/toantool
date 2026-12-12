@@ -17,6 +17,15 @@ public final class TradeGemHooksTest {
     // Run in a fresh process. These calls exercise the supplied core.jar directly.
     private static void checkClientConfig() throws Exception {
         if (BrandKeyStateSource.bind() != null) throw new AssertionError("bound without login");
+        // Resolve actual client symbols without creating or changing a character.
+        Class<?> player = IIlIiIliiiillIi1lilii1lill1I.i1i11I1iil1lIl.class;
+        if (player.getField("I1lIl1l11lilIll111I11IIiIi").getType() != long.class)
+            throw new AssertionError("unexpected gem display type");
+        java.lang.reflect.Method display = mod.i1IllilII11ilIlIIIi1llil1lii.class
+            .getDeclaredMethod("l1iIiilIIII1I1llilI11Ili");
+        display.setAccessible(true);
+        if (!"0".equals(display.invoke(null))) throw new AssertionError("offline display changed");
+        System.out.println("PASS: native gem display returns zero offline, observer remains unbound");
         LoginCodec.frame("MODS_BOOT|db_hs=1;db_hs_sec=5;cfg_revive_seconds=5");
         requireMode(Mode.LEGACY);
         if (LoginCodec.reviveDelayMillis() != 5000) throw new AssertionError("Farm delay");

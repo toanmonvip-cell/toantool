@@ -17,7 +17,16 @@ Các tên rút gọn của lớp game dưới đây nằm trong gói
 | known, dead | Tham chiếu nhân vật trùng local.compat.TaskBridge.self(). Trạng thái 4 và sinh lực không dương mới ghi nhận chết. Khi hai dấu hiệu mâu thuẫn thì chưa xác định. Phải thấy nhân vật sống trước. |
 | nowMs, deathId | System.nanoTime() tương đối, số thứ tự tăng theo chuyển tiếp sống sang chết quan sát được. Đổi luồng đọc hoặc nhân vật làm hết hiệu lực bộ đọc. Không dùng số này làm định danh giao dịch máy chủ. |
 | mode | Khóa mới đề xuất cfg_trade_gem_revive trong LoginCodec.current, đọc dưới cùng khóa với frame(String). Chưa có bên ghi Windows. Thời gian cũ không cấp quyền chi ngọc. |
-| gems | -1 tức chưa xác minh. Trong iliI1liil1llii111Ililil.IIlIiIliiiillIi1lilii1lill1I(I1lIl1l11lilIll111I11IIiIi,llI1iiIIill1l111iIiI,byte) có cập nhật trường số nguyên I1lIl1l11lilIll111I11IIiIi cạnh trường long lIllIii1il11lIil. I1IIiI1iiiiiliil11i1 hiển thị cả hai. Cần xác nhận trường nào là ngọc được phép chi, thời điểm cập nhật và ngọc khóa. |
+| displayedGems | Số ngọc hiển thị trong Client. |
+| gems | -1 khi chưa xác minh được số ngọc có thể chi cho hồi sinh. |
+
+### Ngọc hiển thị và điều kiện sử dụng
+
+Trong core.jar, mod.i1IllilII11ilIlIIIi1llil1lii dùng l1iIiilIIII1I1llilI11Ili() cho dòng “5. Ngọc”. Hàm này đọc trường **long** I1lIl1l11lilIll111I11IIiIi trên nhân vật hiện tại. mod.ModAutoChienTruongRegister cũng đọc trường này khi báo thiếu ngọc. Ngưỡng kiểm tra của Chiến Trường không áp dụng cho hồi sinh. Trong DLL Windows, các trường D.K/A.ngoc, D.l/B.gem, d.y/B.ngoc và e.T/b.gem đều đọc phần tử chỉ số 15 của mảng dữ liệu khi có đủ phần tử. Không dùng chuỗi hiển thị Windows để xác nhận thanh toán.
+
+Đã gọi hàm hiển thị thật khi chưa đăng nhập. Hàm trả chuỗi “0” dù không có nhân vật. Bộ đọc chỉ gắn với phiên có nhân vật và luồng đọc còn hoạt động. Không coi chuỗi “0” là bằng chứng số dư bằng 0. Giá trị âm hoặc hai lần đọc khác nhau trả -1. Hai lần đọc trùng nhau vẫn không bảo đảm số dư mới nhất.
+
+Trong iliI1liil1llii111Ililil.IIlIiIliiiillIi1lilii1lill1I(I1lIl1l11lilIll111I11IIiIi,llI1iiIIill1l111iIiI,byte), một nhánh ghi giá trị int vào trường long này. Chưa xác định sự kiện nào bảo đảm cập nhật sau khi hồi sinh hay số ngọc nào được phép chi. TradeGemHooks chỉ sử dụng gems cho điều kiện thanh toán, không dùng displayedGems.
 
 Tạo BrandKeyStateSource.bind() sau đăng nhập trên luồng Client của từng phiên. Nếu không sẵn sàng thì trả null. Không tái sử dụng khi đăng nhập lại. Không có bộ đếm tĩnh dùng chung. Đây là bộ đọc chẩn đoán. Không để nó thay thế hành vi Farm hay kích hoạt lệnh chi ngọc. Chưa xác minh phiên có dùng chung classloader, khả năng tái sử dụng đối tượng hoặc thứ tự sự kiện tái kết nối.
 
