@@ -12,10 +12,13 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import local.compat.GemReviveFlow.Mode;
 import local.compat.TradeGemHooks.Escort;
+import local.compat.TradeGemHooks.FarmRevive;
 import local.compat.TradeGemHooks.Owner;
 import local.compat.TradeGemHooks.State;
+import mod.ModAutoFarm;
 import mod.ModAutoTrade;
 import mod.ModAutoTradeV3;
+import mod.l1lli1lIliIiiiIliIilII;
 
 /**
  * Read-only V7.20 observer. Bind once on the client thread after login.
@@ -30,9 +33,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private final i1i11I1iil1lIl player;
     private final Field legacyEnabled, v3Phase;
     private boolean invalid, sawAlive, wasDead;
-    private long episode;
+    private long episode, lastEscortLeaseId;
     private Escort lastLivingEscort, waitingForEscort;
     private final Field followingPlayer, followingMap, followingPet, cachedPetId, replacing;
+    private static final Field V3_LEASE = optionalField(ModAutoTradeV3.class, "IiillI1Ill1IiIll");
+    private static final Field ACTIVE_LEASE = optionalField(mod.lilIl1i1l1I1Iili.class, "liliIl1li11l1IIilIlI1l1l");
 
     // These fields are diagnostic only. Missing support must not invalidate
     // unrelated player status or leave a previous pet attached to a new tick.
@@ -84,6 +89,35 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         return session == i1liII11l1IIi1l11III1.IIlIiIliiiillIi1lilii1lill1I()
             && ready(session, reader)
             && player == i1liIIii1IlIl1illlIIilIl.i1iiIi11IIilI1IiiIl11;
+    }
+
+    // A V3 toggle survives preemption. The native ownership helpers can renew
+    // a grant or remove an expired one, so only use the token's plain getters.
+    private static long activeTradeLeaseId() {
+        if (V3_LEASE == null || ACTIVE_LEASE == null) return 0;
+        try {
+            Object held = V3_LEASE.get(null);
+            if (!(held instanceof l1lli1lIliIiiiIliIilII) || held != ACTIVE_LEASE.get(null)) return 0;
+            l1lli1lIliIiiiIliIilII lease = (l1lli1lIliIiiiIliIilII) held;
+            if (!"di_buon".equals(lease.IIlIiIliiiillIi1lilii1lill1I())) return 0;
+            long id = lease.IliIl1i11Ilii1li1II1iIl();
+            // The scheduler stores a wall-clock deadline, unlike nowMs.
+            if (id <= 0 || System.currentTimeMillis() >= lease.llliilIillilIiiIi()) return 0;
+            return held == V3_LEASE.get(null) && held == ACTIVE_LEASE.get(null) ? id : 0;
+        } catch (IllegalAccessException | RuntimeException unavailable) {
+            return 0;
+        }
+    }
+
+    // The shared revive branch has its own switch even while V3 pauses farming.
+    // Read the applied fields. The item branch can change its mode at runtime.
+    static FarmRevive farmRevive() {
+        if (!ModAutoFarm.i1l1IIll111IIi1iI111lil1i1) return FarmRevive.DISABLED;
+        switch (ModAutoFarm.l1lllIIIiIliil1Ii11ililIl) {
+            case 0: return FarmRevive.MODE_0;
+            case 1: return FarmRevive.ITEM;
+            default: return FarmRevive.UNKNOWN;
+        }
     }
 
     // New optional field for the Windows producer. Never infer consent from
@@ -164,6 +198,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         invalid = true;
         sawAlive = wasDead = false;
         lastLivingEscort = waitingForEscort = null;
+        lastEscortLeaseId = 0;
     }
 
     @Override public synchronized State current() {
@@ -171,8 +206,10 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         if (invalid || !sameSession()) return retire(now);
         Escort previous = lastLivingEscort, before = waitingForEscort;
+        long previousLeaseId = lastEscortLeaseId;
         // A gap or an inconsistent sample must discard both observations.
         lastLivingEscort = waitingForEscort = null;
+        lastEscortLeaseId = 0;
         boolean old;
         int phase;
         try {
@@ -182,7 +219,13 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             return retire(now);
         }
         boolean v3 = ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I;
-        Owner owner = old == v3 ? Owner.NONE : old ? Owner.TRADE : Owner.TRADE_V3;
+        // Only V3 has a verified scheduler binding on this build. The old
+        // module's boolean alone does not establish ownership.
+        long leaseId = v3 && !old ? activeTradeLeaseId() : 0;
+        Owner owner = leaseId > 0 ? Owner.TRADE_V3 : Owner.NONE;
+        if (leaseId == 0 || previousLeaseId != leaseId) previous = before = null;
+        FarmRevive farm = farmRevive();
+        long farmDelay = LoginCodec.reviveDelayMillis();
         Mode mode;
         boolean enabled;
         synchronized (LoginCodec.class) {
@@ -202,13 +245,18 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         try {
             if (old != legacyEnabled.getBoolean(null)
                     || v3 != ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I
-                    || (v3 && phase != v3Phase.getInt(null)))
+                    || (v3 && (phase != v3Phase.getInt(null) || (!old && leaseId != activeTradeLeaseId())))
+                    || (owner != Owner.NONE && enabled != LoginCodec.automationEnabled()))
                 return sameSession() ? new State(Owner.NONE, null, false, true, false, false, now, 0, -1)
                                      : retire(now);
         } catch (IllegalAccessException e) {
             return retire(now);
         }
         if (!sameSession()) return retire(now);
+        if (farm != farmRevive() || farmDelay != LoginCodec.reviveDelayMillis()) {
+            farm = FarmRevive.UNKNOWN;
+            farmDelay = -1L;
+        }
         if (mode == null || status != player.IlIIl1I1IIIililIil1iiI
                 || hasHealth != (player.ilIII1111l1i1liIil11 > 0)
                 || dead == hasHealth || (old && v3))
@@ -223,12 +271,14 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (!transporting || !sameEscortContext(before, phase)) before = null;
         if (escort == null) waitingForEscort = before;
         lastLivingEscort = escort;
+        if (transporting) lastEscortLeaseId = leaseId;
         wasDead = dead;
         // LoginCodec.current survives scoped merges and carries no session
         // provenance. Never project a cached GEM choice onto a new binding.
         Mode effective = mode == Mode.LEGACY ? Mode.LEGACY : null;
         return new State(owner, effective, enabled, true, sawAlive, dead, now,
-            dead ? episode : 0, -1, displayed, owner == Owner.TRADE_V3 ? phase : -1, escort, before);
+            dead ? episode : 0, -1, displayed, owner == Owner.TRADE_V3 ? phase : -1,
+            leaseId, farm, farmDelay, escort, before);
     }
 
     private State retire(long now) {

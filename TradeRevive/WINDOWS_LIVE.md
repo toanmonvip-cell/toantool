@@ -15,6 +15,14 @@ Tool Xiang.Runtime.dll SHA-256 `d76edc920b1a72d4cde6e8363c277f4b57ad7bdd9af3fdcb
 | A.H.B(row,string) tại 0x8b5c | Được gọi tại IL_0593 của A. Tìm khóa phiên theo dòng, đọc pendingSessionPayloads, có nhánh ghép dữ liệu mới với phần chuỗi trước rồi set_Item. Chưa chứng minh phần giữ lại chứa khóa Ngọc. Kiểm tra cả sau khi nối lại. |
 | LoginCodec.frame và BrandKeyStateSource | Đối chiếu sau xử lý MODS_BOOT, MODS hoặc MODS_SCOPED. current là dữ liệu tĩnh, không chứng minh chủ phiên. Cần sự kiện cấu hình đã áp dụng kèm danh tính phiên và nhân vật từ Client. Chỉ bind trên luồng Client sau đăng nhập và xác minh chủ. Đóng đúng observer cũ bằng close() khi mất kết nối, đổi nhân vật hoặc đăng xuất, bỏ điều phối và hộp thoại cũ. Sau kết nối lại cần xác nhận lại cấu hình, bind mới và quan sát sống trước khi ghi nhận chết. Chưa có nơi gọi trong Client. |
 
+## Điểm kiểm tra trước khi bật giao dịch
+
+Trong bản tích hợp được phép, giữ chi tự động tắt trong các bước sau. Kết quả hiện tại mới có ở [mức cấu hình ngoại tuyến](BRAND_KEY_STATE.md#quyền-điều-khiển-và-hồi-sinh-dùng-chung).
+
+- Ghi nhãn phương thức và thời gian của từng tab ở lúc Áp dụng, lúc gửi và sau LoginCodec.frame. Đối chiếu cả khi thay đổi tab giữa hai bước. Khi kết nối lại, bản chờ phải mang LEGACY dù lựa chọn Ngọc còn hiển thị trên dòng đã lưu. Chỉ nhận lại lựa chọn Ngọc từ một lần áp dụng hợp lệ cho phiên hiện tại. Kiểm tra cả trường hợp nhiều liên kết cùng trỏ tới một dòng.
+- Quan sát farmRevive và farmReviveDelayMs trước nhánh hồi sinh chung của Farm, trước TradeSupport.beforeTick và sau khi V3 kiểm tra quyền. Đặc biệt đối chiếu khi Farm được đặt 1 giây và Đi Buôn được đặt 5 hoặc 10 giây. Nếu Farm đã thực hiện thao tác hoặc không xác định được trạng thái giao dịch, dừng ca tự động. Không thử xác nhận lại.
+- Ghi nhận thay đổi tradeV3LeaseId khi quyền điều khiển bị thu hồi trong lúc chờ. Cờ V3 còn bật không đủ để tiếp tục. Sau khi mất quyền, không dùng mẫu thú cũ. Chỉ đối chiếu lại bằng dữ liệu chủ thú và mã chuyến có thẩm quyền.
+
 ## Trình tự và bằng chứng cần lưu
 
 1. Trên Windows dùng bản nền đã đối chiếu hash, Launcher gốc và hai tài khoản thử A, B trong môi trường được phép. Dùng ngọc thử có quyền chi, tắt mua tự động và các nguồn chi khác. Giữ nguyên Proxy và mạng. Ghi phiên bản, giờ UTC, bí danh tab và phiên A1, B1. Không lưu tài khoản, khóa phiên thật, chuỗi đăng nhập hay toàn bộ cấu hình. Chỉ dùng giao diện, lịch sử giao dịch và nhật ký được nhà cung cấp hỗ trợ.

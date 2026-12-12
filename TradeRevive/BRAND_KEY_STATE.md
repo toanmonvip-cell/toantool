@@ -11,8 +11,10 @@ Các tên rút gọn của lớp game dưới đây nằm trong gói
 
 | Trường | Nguồn và giới hạn |
 |---|---|
-| owner | Cờ riêng i1iIi1lI1lii1i1lll1iil11 trong mod.ModAutoTrade và cờ IIlIiIliiiillIi1lilii1lill1I trong mod.ModAutoTradeV3. Cả hai bật thì chưa xác định. Không suy diễn từ ModAutoTrade.llil11il1iII1lI() vì hàm này trả cờ V3. Cần xác minh bộ lập lịch thực sự chọn luồng nào. |
-| enabled | local.compat.LoginCodec.automationEnabled() kết hợp với đúng một cờ Buôn. Chưa chứng minh các điều kiện khác trong tick đã cho phép chạy. |
+| owner | Chỉ ghi TRADE_V3 khi cờ V3 bật, cờ cũ tắt và V3 đang giữ đúng quyền điều khiển di_buon còn hạn của bộ lập lịch. Các trường hợp còn lại trả NONE. Chưa có bằng chứng để gán TRADE chỉ từ cờ của lớp cũ. |
+| tradeV3LeaseId | Số thứ tự cấp quyền cục bộ. Giá trị 0 nghĩa là chưa xác minh. Đổi quyền làm mất hiệu lực mẫu thú cũ. Số này không xác định chuyến hay giao dịch. |
+| enabled | local.compat.LoginCodec.automationEnabled() kết hợp với quyền điều khiển đã quan sát. Các nhánh trả về sớm vẫn có thể ngăn V3 xử lý. |
+| farmRevive, farmReviveDelayMs | Nhánh hồi sinh dùng chung và thời gian cấu hình hiện hành. Không suy ra bộ đếm đã bắt đầu hoặc thao tác đã được thực hiện. |
 | connected | i1liII11l1IIi1l11III1.IIlIiIliiiillIi1lilii1lill1I() trả đối tượng phiên. Trong IiillI1IliIilliIll11l1Illli.run(), cờ kết nối bật trước khi tạo socket. Kiểm tra thêm cờ đang kết nối đã tắt và luồng đọc còn sống. Đây là trạng thái cục bộ, không chứng minh đã xác thực với máy chủ. |
 | known, dead | Tham chiếu nhân vật trùng local.compat.TaskBridge.self(). Trạng thái 4 và sinh lực không dương mới ghi nhận chết. Khi hai dấu hiệu mâu thuẫn thì chưa xác định. Phải thấy nhân vật sống trước. |
 | nowMs, deathId | System.nanoTime() tương đối, số thứ tự tăng theo chuyển tiếp sống sang chết quan sát được. Đổi luồng đọc hoặc nhân vật làm hết hiệu lực bộ đọc. Không dùng số này làm định danh giao dịch máy chủ. |
@@ -97,3 +99,30 @@ Các số bên dưới là vị trí bytecode tính từ đầu từng phương 
 Dùng bốn chuỗi đã lưu từ cửa sổ C# phục hồi, đưa từng chuỗi qua LoginCodec.frame trong JVM ngoại tuyến với cfg_master_auto bật, rồi chuyển phần cấu hình kết quả cho bộ đọc gốc mod.iIililIIl1iIli. Kiểm tra MODS_BOOT, MODS và hai phạm vi buon, autobuon của MODS_SCOPED. ModAutoTrade đọc 1000, 5000, 10000 ms tương ứng với ba lựa chọn Ngọc. Chuyển về 5 giây thường ghi LEGACY và 5000 ms. Nhãn GEM và LEGACY do bộ đọc cấu hình ứng viên nhận biết. Các lớp gốc chỉ chứng minh phần thời gian. Nhánh V3 gốc còn cộng độ trễ ngẫu nhiên 20–99 ms trước khi thực hiện thao tác cũ.
 
 Đã mở rộng đường kiểm tra --winforms có sẵn để đối chiếu tiếp với bộ đọc Java gốc, giới hạn đầu vào ở bốn khóa của bảy bản ghi đã xuất. Chạy lại từ dữ liệu lưu sẵn xác nhận thời gian Farm không đổi. Chưa chứng minh truyền trực tiếp giữa các tiến trình, cập nhật sau đăng nhập, hồi sinh, tiếp tục chuyến hoặc giữ thú trên Windows. Không khởi động game, không gọi giao dịch và không sửa bản nền.
+
+## Quyền điều khiển và hồi sinh dùng chung
+
+Ba bản Runtime.dat trong gói BRAND_KEY_TEST, bản sao lưu và ORIGINAL_CLIENT có cùng SHA-256 nêu trên. Chưa có đối chiếu với bản nâng cấp trên máy Windows. Không dùng mã Auto Dắt Thú của scrnp.zip để thay thế.
+
+1. Trên đường chạy chính của `mod.liliIl1li11l1IIilIlI1l1l.IIIiiiiliIl1Iiiii11()`, các vị trí 1340 và 1667 gọi hai hàm Farm trước khi đến bộ điều phối module tại 1900. Hai hàm này có các điểm gọi hàm hồi sinh chung tại 23, 27 và 165. Mỗi đường có điều kiện riêng. Chưa chứng minh cả hai chạy trong mọi nhịp.
+2. Trong V3, tại 524 có bước kiểm tra hoặc xin quyền điều khiển trước khi đọc trạng thái chết tại 560. V3 có thể vẫn bật khi một tác vụ khác đã giành quyền. Bộ đọc so sánh đối tượng `ModAutoTradeV3.IiillI1Ill1IiIll` với `mod.lilIl1i1l1I1Iili.liliIl1li11l1IIilIlI1l1l`, tên di_buon và hạn theo đồng hồ hệ thống. Chỉ đọc các trường và hàm lấy giá trị. Không gọi hàm gia hạn hay dọn quyền hết hạn. Bốn lệnh gán trực tiếp vào cờ cũ `ModAutoTrade.i1iIi1lI1lii1i1lll1iil11` đều gán false.
+3. Tại 885, V3 kiểm tra cờ hồi sinh chung của Farm. Nếu bật, V3 bỏ qua nhánh dùng vật phẩm riêng. Khi chiếm quyền, V3 tạm ngừng hoạt động đánh của Farm nhưng không xóa cờ hồi sinh này. Farm đọc cờ tại 10, thời gian tại 49 và chế độ tại 72 trong `iIl11ii1ilIilIliI1i()`. Nhánh vật phẩm có thể đổi chế độ thành 0 tại 130 khi không tìm thấy vật phẩm. Chưa xác định quyền chi ngọc từ chế độ 0.
+
+Chỉ can thiệp vào nhánh chết của V3 sẽ bỏ sót lần xử lý Farm trước đó. Cần điểm điều phối trước khi Farm chọn thao tác hồi sinh trong mọi đường gọi, cùng điểm tạm dừng thay thú trước TradeSupport.beforeTick(). Phải giữ nguyên hành vi ngoài lần chết được xử lý và không được vô hiệu hóa Farm trên toàn bộ phiên.
+
+### Từ cửa sổ C# phục hồi đến bộ đọc Java
+
+Dùng `B.Type398_C.DefaultModSettings` làm đầu vào trên Mono, không dùng dữ liệu tài khoản. Cửa sổ KiemVang đã chạy Áp dụng qua Method2526, Event_0 và Method8142. Dùng Method8139 để bật cfg_master_auto như nhánh bật tự động. Chỉ chuyển các khóa hồi sinh và cờ tự động vào JVM riêng. Đọc kết quả qua LoginCodec.frame và bộ đọc cấu hình gốc với thư viện V7.20. Các hàng dưới đây ghi giá trị cấu hình trước và sau khi lọc bản chờ. Chưa có kết nối liên tiến trình.
+
+| Lựa chọn trên dòng | Nhãn đọc từ MODS | Nhãn đọc lại từ MODS_BOOT đã lọc | Trễ Đi Buôn | Farm |
+|---|---|---|---|---|
+| 1 giây · Ngọc | GEM_1 | LEGACY | 1000 ms | ITEM, 1000 ms |
+| 5 giây · Ngọc | GEM_5 | LEGACY | 5000 ms | ITEM, 1000 ms |
+| 10 giây · Ngọc | GEM_10 | LEGACY | 10000 ms | ITEM, 1000 ms |
+| 5 giây thường | LEGACY | LEGACY | 5000 ms | ITEM, 1000 ms |
+
+Nhãn Ngọc do mã ứng viên đọc. V7.20 nhận thời gian gốc. Các giá trị `revive=1` và `cfg_revive=1` từ cấu hình mặc định vẫn còn sau khi ghép. Khi chuyển cả bốn khóa Đi Buôn qua hai phạm vi buon và autobuon trên cấu hình này, Farm cũng vẫn ở ITEM. Mốc 1000 ms là kết quả của JVM mới khi không có cfg_revive_seconds. Cần đo lại theo từng phiên. Nguy cơ xung đột có thể xuất hiện ngay từ giây đầu.
+
+Trong mã nguồn C# riêng có bật TRADE_REVIVE_OPTIONS, đường Method8245 → Method497 → Method584 → Method336 giữ cấu hình trên dòng. Method336 chỉ chuyển nhãn Ngọc nguyên vẹn qua đường trực tiếp khi dòng, phiên và Client khớp duy nhất ở ba bảng ánh xạ. Hai nhánh dự phòng, kể cả nhánh so tên Account trong cùng bảng, dùng LEGACY. Method338 nhận bản đã lọc. Hai nơi đọc cấu hình chờ cũng lọc trước khi gửi. Không thay dữ liệu đăng nhập hay lựa chọn lưu trên dòng. Kiểm tra IL xác nhận hai lệnh gọi bộ lọc và một điểm kiểm tra ánh xạ trong bản bật tùy chọn. Bản tắt không có các lệnh gọi đó.
+
+Hai cấu hình x86 của project riêng biên dịch thành công, mỗi cấu hình có 1.147 cảnh báo. Java biên dịch với thư viện Java 8, class version 52. Chưa kiểm tra trên Windows. Kiểm tra ánh xạ tại lúc xếp hàng chưa bảo đảm ánh xạ còn đúng khi nhận. Cần đối chiếu tại phiên Java đã đăng nhập, kể cả trường hợp đổi tab hoặc kết nối lại trong lúc gửi. Chưa cho phép chi, chưa có callback giao dịch và chưa xác minh tiếp tục chuyến.

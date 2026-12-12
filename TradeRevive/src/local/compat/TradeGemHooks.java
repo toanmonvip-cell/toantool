@@ -8,6 +8,8 @@ import IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding;
  */
 public final class TradeGemHooks {
     public enum Owner { NONE, TRADE, TRADE_V3 }
+    /** Native shared revive branch. Mode zero has no verified payment semantics. */
+    public enum FarmRevive { UNKNOWN, DISABLED, MODE_0, ITEM }
     public interface StateSource { State current(); }
     /**
      * Local V3 observation only. Neither the entity number nor phase identifies
@@ -34,6 +36,11 @@ public final class TradeGemHooks {
         public final long displayedGems;
         /** Raw V3 phase for comparison only. -1 means unavailable, never a trip ID. */
         public final int tradeV3Phase;
+        /** Local scheduler grant, zero if unverified. May change during the same trip. */
+        public final long tradeV3LeaseId;
+        /** Native Farm settings only. Neither field indicates a completed action. */
+        public final FarmRevive farmRevive;
+        public final long farmReviveDelayMs;
         /** Optional observations, never a signal to buy, resume or confirm. */
         public final Escort escort, escortBeforeDeath;
         /** Verified spendable balance, or -1 if unknown. */
@@ -41,12 +48,17 @@ public final class TradeGemHooks {
         public State(Owner owner, GemReviveFlow.Mode mode, boolean enabled,
                      boolean connected, boolean known, boolean dead,
                      long nowMs, long deathId, int gems) {
-            this(owner, mode, enabled, connected, known, dead, nowMs, deathId, gems, -1L, -1, null, null);
+            this(owner, mode, enabled, connected, known, dead, nowMs, deathId, gems,
+                 -1L, -1, 0, FarmRevive.UNKNOWN, -1L, null, null);
         }
         State(Owner owner, GemReviveFlow.Mode mode, boolean enabled,
               boolean connected, boolean known, boolean dead,
               long nowMs, long deathId, int gems, long displayedGems, int tradeV3Phase,
+              long tradeV3LeaseId, FarmRevive farmRevive, long farmReviveDelayMs,
               Escort escort, Escort escortBeforeDeath) {
+            this.tradeV3LeaseId = tradeV3LeaseId;
+            this.farmRevive = farmRevive;
+            this.farmReviveDelayMs = farmReviveDelayMs;
             this.escort = escort;
             this.escortBeforeDeath = escortBeforeDeath;
             this.tradeV3Phase = tradeV3Phase;
