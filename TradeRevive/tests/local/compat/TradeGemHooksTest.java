@@ -1,0 +1,68 @@
+package local.compat;
+import local.compat.TradeGemHooks.Owner;
+import local.compat.TradeGemHooks.State;
+import local.compat.GemReviveFlow.Mode;
+public final class TradeGemHooksTest {
+    static int checks;
+    static void check(boolean condition){++checks;if(!condition)throw new AssertionError("assertion "+checks);}
+    static final class Fixture implements TradeGemHooks.StateSource,TradeGemHooks.DialogPort {
+        State s; Object current; int inspections,confirms; boolean stale,broken;
+        TradeGemHooks hooks=new TradeGemHooks(this,this);
+        public State current(){if(broken)throw new IllegalStateException("unavailable");return s;}
+        public boolean clear(){return current==null;}
+        public Object inspect(){inspections++; if(stale){s=new State(s.owner,s.mode,s.enabled,s.connected,s.known,s.dead,s.nowMs,s.deathId+1,s.gems);} return current;}
+        public boolean confirm(Object selection){if(selection!=current)return false;confirms++;return true;}
+        void set(Owner o,Mode m,long ms,long id,boolean dead,int gems){s=new State(o,m,true,true,true,dead,ms,id,gems);}
+    }
+    public static void main(String[] args){
+        for(Owner o:new Owner[]{Owner.TRADE,Owner.TRADE_V3})for(Mode m:new Mode[]{Mode.GEM_1,Mode.GEM_5,Mode.GEM_10}){
+            Fixture f=new Fixture();long d=m==Mode.GEM_1?1000:m==Mode.GEM_5?5000:10000;
+            f.set(o,Mode.LEGACY,0,1,true,9);check(!f.hooks.tickFromTrade()&&!f.hooks.tickFromTradeV3());check(!f.hooks.suppressSharedFarmRevive()&&f.inspections==0);
+            f.set(o,m,0,1,true,9);check(f.hooks.suppressSharedFarmRevive());check(call(f,o));
+            f.current=new Object();f.set(o,m,d-1,1,true,9);check(call(f,o)&&f.confirms==0);
+            f.set(o,m,d,1,true,9);check(call(f,o==Owner.TRADE?Owner.TRADE_V3:Owner.TRADE)&&f.confirms==0);
+            check(call(f,o)&&f.confirms==1);check(call(f,o)&&f.confirms==1);check(f.hooks.suppressSharedFarmRevive());
+            f.set(o,Mode.LEGACY,d+1,1,true,9);check(call(f,o)&&f.confirms==1);check(f.hooks.suppressSharedFarmRevive());
+            f.set(o,Mode.LEGACY,d+2,1,false,7);check(!call(f,o)&&!f.hooks.suppressSharedFarmRevive());
+            f.current=null;f.set(o,m,d+3,2,true,7);check(call(f,o));f.current=new Object();f.set(o,m,2*d+3,2,true,7);check(call(f,o)&&f.confirms==2);
+        }
+        Fixture f=new Fixture();f.set(Owner.TRADE,Mode.GEM_1,0,1,true,2);check(call(f,Owner.TRADE));
+        f.set(Owner.TRADE,Mode.GEM_1,1000,1,true,2);check(call(f,Owner.TRADE)&&f.confirms==0); // no verified opener
+        f.current=new Object();f.stale=true;check(call(f,Owner.TRADE)&&f.confirms==0); // stale death, fail closed
+        f.stale=false;check(call(f,Owner.TRADE)&&f.confirms==0);
+        Fixture b=new Fixture();b.current=new Object();b.set(Owner.TRADE,Mode.GEM_1,0,1,true,1);check(call(b,Owner.TRADE));b.set(Owner.TRADE,Mode.GEM_1,1000,1,true,1);check(call(b,Owner.TRADE)&&b.confirms==0&&b.inspections==0);
+        Fixture c=new Fixture();c.current=new Object();c.set(Owner.TRADE,Mode.GEM_1,0,1,true,2);check(call(c,Owner.TRADE));
+        c.set(Owner.TRADE_V3,Mode.GEM_1,1000,1,true,2);check(call(c,Owner.TRADE_V3)&&c.confirms==0);
+        c.set(Owner.TRADE,Mode.GEM_1,1001,1,true,2);check(call(c,Owner.TRADE)&&c.confirms==0);
+        c.set(Owner.TRADE,Mode.GEM_1,1002,1,false,2);check(!call(c,Owner.TRADE));
+        c.current=null;c.set(Owner.TRADE_V3,Mode.GEM_1,2000,2,true,2);check(call(c,Owner.TRADE_V3));
+        c.current=new Object();c.set(Owner.TRADE_V3,Mode.GEM_1,3000,2,true,2);check(call(c,Owner.TRADE_V3)&&c.confirms==1);
+        Fixture e=new Fixture();e.current=new Object();e.set(Owner.TRADE,Mode.GEM_1,0,1,true,2);check(call(e,Owner.TRADE));
+        e.set(Owner.TRADE,Mode.GEM_10,1000,1,true,2);check(call(e,Owner.TRADE)&&e.confirms==0);
+        e.set(Owner.TRADE,Mode.GEM_1,1001,1,true,2);check(call(e,Owner.TRADE)&&e.confirms==0);
+        // Error and wrong-thread calls must not suppress legacy Farm before an explicit gem selection.
+        Fixture g=new Fixture();check(!g.hooks.suppressSharedFarmRevive());check(!g.hooks.tickFromTrade());
+        g.broken=true;check(!g.hooks.suppressSharedFarmRevive());check(!g.hooks.tickFromTradeV3());g.broken=false;
+        g.set(Owner.TRADE,Mode.LEGACY,0,1,true,2);check(!call(g,Owner.TRADE));check(!foreign(g));
+        g.set(Owner.TRADE,Mode.GEM_1,0,1,true,2);check(call(g,Owner.TRADE));check(foreign(g));
+        g.broken=true;check(g.hooks.suppressSharedFarmRevive());check(call(g,Owner.TRADE));g.broken=false;
+        g.s=null;check(g.hooks.suppressSharedFarmRevive());check(call(g,Owner.TRADE));
+        g.set(Owner.TRADE,Mode.LEGACY,1000,1,false,2);check(!call(g,Owner.TRADE));check(!foreign(g));
+        Fixture lost = new Fixture();
+        lost.set(Owner.TRADE,Mode.GEM_1,0,1,true,2);
+        check(lost.hooks.tickFromTrade());
+        lost.s = new State(Owner.TRADE,Mode.GEM_1,true,false,true,true,500,1,2);
+        check(lost.hooks.suppressSharedFarmRevive());
+        lost.current = new Object();
+        lost.set(Owner.TRADE,Mode.GEM_1,1000,1,true,2);
+        check(lost.hooks.tickFromTrade() && lost.confirms == 0);
+        System.out.println("PASS: "+checks+" trade hook assertions; mock StateSource and DialogPort; no live game calls");
+    }
+    static boolean foreign(final Fixture f){
+        final boolean[] result=new boolean[2];
+        Thread t=new Thread(new Runnable(){public void run(){result[0]=f.hooks.suppressSharedFarmRevive();result[1]=f.hooks.tickFromTrade();}});
+        t.start();try{t.join();}catch(InterruptedException x){throw new AssertionError(x);}
+        check(result[0]==result[1]);return result[0];
+    }
+    static boolean call(Fixture f,Owner o){return o==Owner.TRADE?f.hooks.tickFromTrade():f.hooks.tickFromTradeV3();}
+}
