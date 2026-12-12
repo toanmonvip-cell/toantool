@@ -15,23 +15,15 @@ namespace ToolToan.XiangLauncher {
    if(args.Length==1 && args[0]=="--self-test") {
     try { return SelfTest.Run().GetAwaiter().GetResult(); } catch { return 1; }
    }
-   if(args.Length==1 && args[0]=="--branding-probe") return FarmWindowBranding.RunProbe();
    if(args.Length!=0) return 2;
-   Process started=null;
    using(var mutex=new Mutex(true,@"Local\ToolToan.XiangLauncher",out bool created)) {
     if(!created) { MessageBox.Show("Launcher đang mở."); return 3; }
     try {
      var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ToolToan","XiangLauncher");
-     using(var form=new LauncherForm(new LicenseStore(path))) {
-      Application.Run(form);
-      started=form.StartedProcess;
-     }
+     Application.Run(new LauncherForm(new LicenseStore(path)));
+     return 0;
     } catch { MessageBox.Show("Không thể khởi tạo Launcher. Kiểm tra thư mục dữ liệu và quyền truy cập.","TOOLTOAN");return 4; }
    }
-   // Cosmetic changes only, for the lifetime of the process we just launched.
-   // No new network access or license polling; the child is never killed here.
-   if(started!=null)using(started)FarmWindowBranding.Observe(started);
-   return 0;
   }
  }
  // This gate protects only launches through this wrapper, not direct execution of the target.
@@ -54,7 +46,6 @@ namespace ToolToan.XiangLauncher {
   readonly Button enter=new Button{Text="XÁC THỰC VÀ MỞ TOOL",AutoSize=true,Padding=new Padding(12,6,12,6)};
   readonly Label status=new Label{AutoSize=true,MaximumSize=new Size(445,0),Text="Nhập key đã được cấp."};
   string saved;
-  internal Process StartedProcess {get;private set;}
   bool busy,closing;
   internal LauncherForm(LicenseStore store) {
    this.store=store;
@@ -90,8 +81,8 @@ namespace ToolToan.XiangLauncher {
    if(busy||closing)return;
    var value=key.Text.Trim();var retain=remember.Checked;
    if(!System.Text.RegularExpressions.Regex.IsMatch(value,@"\ATT-[a-f0-9]{64}\z")){status.Text="Key không đúng định dạng.";return;}
-   var target=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Client","Tool Xiang.exe");
-   if(!File.Exists(target)){status.Text="Không tìm thấy Client\\Tool Xiang.exe. Hãy giải nén đầy đủ gói.";return;}
+   var target=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Tool Xiang","Tool Xiang.exe");
+   if(!File.Exists(target)){status.Text="Không tìm thấy Tool Xiang\\Tool Xiang.exe. Hãy giải nén đầy đủ gói.";return;}
    busy=true;enter.Enabled=false;key.Enabled=false;remember.Enabled=false;status.Text="Đang xác thực với máy chủ...";
    try {
     using(var client=new LicenseClient(Origin)) {
@@ -99,8 +90,9 @@ namespace ToolToan.XiangLauncher {
      bool activate=!string.Equals(saved,value,StringComparison.Ordinal);
      bool opened=await LaunchGate.TryOpenAsync(()=>client.CheckAsync(value,device,activate),()=>closing,()=>{
       if(retain)store.SaveKey(value);else store.ClearKey();
-      StartedProcess=Process.Start(new ProcessStartInfo{FileName=target,WorkingDirectory=Path.GetDirectoryName(target),UseShellExecute=false});
-      if(StartedProcess==null)throw new InvalidOperationException("Process did not start");
+      using(var process=Process.Start(new ProcessStartInfo{FileName=target,WorkingDirectory=Path.GetDirectoryName(target),UseShellExecute=true})) {
+       if(process==null)throw new InvalidOperationException("Process did not start");
+      }
      });
      if(closing)return;
      if(opened){key.Clear();Close();return;}
@@ -125,7 +117,6 @@ namespace ToolToan.XiangLauncher {
    if(await LaunchGate.TryOpenAsync(()=>{cancelled=true;return Task.FromResult(valid);},()=>cancelled,open))return 6;
    try {await LaunchGate.TryOpenAsync(()=>Task.FromException<LicenseClient.Result>(new IOException("network")),()=>false,open);return 7;}catch(IOException){}
    if(launches!=1)return 8;
-   if(!FarmWindowBranding.CrossProcessSelfTest())return 10;
    var root=Path.Combine(Path.GetTempPath(),"ToolToan-launcher-test-"+Guid.NewGuid().ToString("N"));
    try {using(var form=new LauncherForm(new LicenseStore(root))){form.CreateControl();var branding=form.Controls.Find("ToanBrand",true);if(branding.Length!=1||!(branding[0] is PictureBox)||((PictureBox)branding[0]).Image==null||form.Icon==null)return 9;}}
    finally{if(Directory.Exists(root))Directory.Delete(root,true);}

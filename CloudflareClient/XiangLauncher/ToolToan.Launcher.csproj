@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../ToolToan.Transport.csproj"/>
+    <Compile Remove="FarmWindowBranding.cs"/>
   </ItemGroup>
 </Project>

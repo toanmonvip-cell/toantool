@@ -31,10 +31,10 @@ jobs:
           if ([BitConverter]::ToUInt32($pe,$p) -ne 0x4550 -or [BitConverter]::ToUInt16($pe,$p+4) -ne 0x14c -or [BitConverter]::ToUInt16($pe,$p+24) -ne 0x10b) { throw 'Expected PE32 x86' }
           $proc = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
           if ($proc.ExitCode -ne 0) { throw "Self-test exit $($proc.ExitCode)" }
-          Write-Host 'PASS PE32 x86, simulated valid/denied/expired/null/cancelled/error gates branded form construction, and cross-process title plus two icon handles on a disposable WinForms probe'
+          Write-Host 'PASS PE32 x86, simulated valid/denied/expired/null/cancelled/error gates and branded form construction (no window observer)'
           Get-ChildItem launcher-output -File | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize
       - uses: actions/upload-artifact@v4
         with:
-          name: TOOLTOAN-V7.20-STARTUP-x86
+          name: TOAN-V7.20-BRAND-ONLY-KEY-x86
           path: launcher-output/
           if-no-files-found: error
