@@ -1,0 +1,42 @@
+name: Obtain public CSharp compiler tools
+on:
+  push:
+    branches: [recovery/decompiler-tools]
+    paths: ['.github/workflows/recovery-roslyn.yml']
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.408'
+      - name: Collect compiler, runtime and framework reference assemblies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/toolchain out/refs
+          root="$DOTNET_ROOT"
+          cp "$root/dotnet" out/toolchain/
+          cp -a "$root/host" out/toolchain/
+          mkdir -p out/toolchain/shared/Microsoft.NETCore.App
+          runtime=$(ls "$root/shared/Microsoft.NETCore.App" | grep '^8\.' | sort -V | tail -1)
+          cp -a "$root/shared/Microsoft.NETCore.App/$runtime" out/toolchain/shared/Microsoft.NETCore.App/
+          cp -a "$root/sdk/8.0.408/Roslyn/bincore" out/toolchain/compiler
+          curl -fsSL --retry 2 https://api.nuget.org/v3-flatcontainer/microsoft.netframework.referenceassemblies.net472/1.0.3/microsoft.netframework.referenceassemblies.net472.1.0.3.nupkg -o ref.nupkg
+          unzip -q ref.nupkg 'build/.NETFramework/v4.7.2/*' -d unpack
+          cp -a unpack/build/.NETFramework/v4.7.2/. out/refs/
+          find out -type f -name '*.xml' -delete
+          find out -type f -name '*.pdb' -delete
+          out/toolchain/dotnet out/toolchain/compiler/csc.dll -version
+          tar -czf public-csharp-tools.tar.gz -C out .
+          sha256sum public-csharp-tools.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-csharp-tools
+          path: |
+            public-csharp-tools.tar.gz
+            SHA256SUMS
+          retention-days: 1
