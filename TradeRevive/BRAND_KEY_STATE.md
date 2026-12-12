@@ -16,7 +16,7 @@ Các tên rút gọn của lớp game dưới đây nằm trong gói
 | connected | i1liII11l1IIi1l11III1.IIlIiIliiiillIi1lilii1lill1I() trả đối tượng phiên. Trong IiillI1IliIilliIll11l1Illli.run(), cờ kết nối bật trước khi tạo socket. Kiểm tra thêm cờ đang kết nối đã tắt và luồng đọc còn sống. Đây là trạng thái cục bộ, không chứng minh đã xác thực với máy chủ. |
 | known, dead | Tham chiếu nhân vật trùng local.compat.TaskBridge.self(). Trạng thái 4 và sinh lực không dương mới ghi nhận chết. Khi hai dấu hiệu mâu thuẫn thì chưa xác định. Phải thấy nhân vật sống trước. |
 | nowMs, deathId | System.nanoTime() tương đối, số thứ tự tăng theo chuyển tiếp sống sang chết quan sát được. Đổi luồng đọc hoặc nhân vật làm hết hiệu lực bộ đọc. Không dùng số này làm định danh giao dịch máy chủ. |
-| mode | Khóa mới đề xuất cfg_trade_gem_revive trong LoginCodec.current, đọc dưới cùng khóa với frame(String). Chưa có bên ghi Windows. Thời gian cũ không cấp quyền chi ngọc. |
+| mode | Khóa mới đề xuất cfg_trade_gem_revive trong LoginCodec.current, đọc dưới cùng khóa với frame(String). Bản C# phục hồi có bên ghi tùy chọn. Bản nền đang chạy chưa có liên kết phiên. Thời gian cũ không cấp quyền chi ngọc. |
 | displayedGems | Số ngọc hiển thị trong Client. |
 | gems | -1 khi chưa xác minh được số ngọc có thể chi cho hồi sinh. |
 
@@ -60,9 +60,40 @@ trả về sớm, và quyền điều phối mod.ModAutoFarm.iIl11ii1ilIilIliI1i
 Cần API trạng thái thú và chặng buôn qua các sự kiện TradeSupport.lost(),
 success(), saleEnded() trước khi khẳng định tiếp tục đúng chuyến.
 
-## Phạm vi đã chạy
+## Phạm vi kiểm tra ban đầu
 
 TradeRevive/check.sh biên dịch bằng ECJ với thư viện Java 8 bản nền và ba JAR thật,
 chạy JVM 21. Bài --client-config kiểm tra bind từ chối phiên chưa đăng nhập và
 LoginCodec thật xử lý dữ liệu cấu hình thử trong bộ nhớ. Chưa chạy phiên đã đăng
 nhập, giao dịch, Proxy, nhiều tab hoặc ứng dụng Windows. Không phát hành V7.21.
+
+## Đối chiếu sâu trên Runtime.dat của bản nền
+
+Đã đọc 776 tệp class trong 14 JAR. SHA-256 Runtime.dat là
+`1b914645afbd354af70034962de58598b3a843be36dba301167d13490c1f08a4`.
+Các số bên dưới là vị trí bytecode tính từ đầu từng phương thức, chỉ áp dụng cho bản này. Không nhập thuật toán từ scrnp.zip.
+
+### Thứ tự xử lý khi chết
+
+| Vị trí | Quan sát | Tác động |
+|---|---|---|
+| ModAutoTradeV3.l1iIiilIIII1I1llilI11Ili() | 0 gọi TradeSupport.beforeTick(), 560 mới đọc trạng thái nhân vật. | Chỉ xử lý bên trong nhánh chết của V3 là quá muộn để bảo toàn dữ liệu theo thú. |
+| TradeSupport.beforeTick() | 30 gọi replacementTick, 35 gọi beforePlayerTravel. Tùy kết quả có thể bỏ qua beforeTravel tại 50 hoặc beforeSale tại 57. | Phải quan sát trước bước này, kể cả khi hàm trả về sớm. |
+| TradeEscort.replacementTick(int) | Ở giai đoạn 2 và 3, có thể gọi kiểm tra thay thú tại 118, thực hiện bước thay tại 168 rồi mới đọc trạng thái nhân vật tại 181. | Có nguy cơ tiến hành thay thú khi nhân vật chết. Chưa quan sát giao dịch thay thú thật. |
+| TradeEscort.beforeTravel(int) | Khi thấy trạng thái 4, gọi clearFollow tại 76, xóa routePlayer tại 80 rồi đặt lại dữ liệu di chuyển ngắn. Ở lần nhận lại người dẫn, có thể đặt lại previousMap và returnToMap. | Mất tham chiếu cục bộ chưa chứng minh game đã mất thú. Không khởi động lại chuyến chỉ vì chưa tìm thấy thú. |
+| ModAutoTradeV3.l1iIiilIIII1I1llilI11Ili() | Ngoài replacementTick, nhánh chết còn có thể gọi kiểm tra thay thú tại 1066. Sau khi sống, V3 cũng có thể đợi thêm một nhịp. | Chưa có cơ chế được xác minh để tạm dừng cả hai đường rồi trả quyền điều khiển an toàn. |
+| ModAutoFarm.iIl11ii1ilIilIliI1i() | Tại 49 đọc thời gian Farm. Trong nhánh dùng vật phẩm, khi thời gian tính từ lần xử lý chết đầu tiên lớn hơn 10.000 và nhỏ hơn 14.000 ms, các vị trí 285 và 289 xóa hai tham chiếu hộp thoại. | Chế độ Ngọc 10 giây có thể gặp xung đột nếu cả hai luồng hoạt động. Không suy ra giao dịch thất bại từ việc mất hộp thoại và không gửi lại. |
+
+### Dữ liệu chỉ đọc
+
+- TradeLedger.sample ghi giai đoạn vào trip tại vị trí 100. Giá trị 2 tương ứng dắt thú về bán, 3 là bán hàng. Chỉ tìm thấy lệnh gán trực tiếp route trong hàm khởi tạo. Không dùng trip, route hoặc version làm mã chuyến duy nhất.
+- BrandKeyStateSource đọc các trường theo dõi có sẵn của TradeEscort. Chỉ ghi nhận khi liên kết cùng người dẫn và bản đồ, thú còn hiện diện trong danh sách thực thể, có HP dương, không ở trạng thái chết, mã khớp bộ nhớ đệm của ModAutoTrade và không có tín hiệu đang thay thú. Không gọi hàm tìm thú có thể ghi lại mã thú. Không lưu tên nhân vật hay đối tượng thú trong kết quả.
+- State.escort ghi số thực thể cục bộ, bản đồ, khu, giai đoạn và thời điểm lấy mẫu. State.escortBeforeDeath có thể còn hiện diện trong lúc chết và đến lần quan sát lại được thú. Nếu trạng thái không ổn định, đổi người điều khiển, rời giai đoạn, đổi bản đồ hoặc khu, đang thay thú hay đóng phiên, dữ liệu trước đó không được dùng để đối chiếu tiếp. Nếu chết lần nữa khi chưa nhận lại được thú thì không dùng lại mẫu cũ. Giá trị null là chưa đủ bằng chứng.
+- Định danh cục bộ có thể được tái sử dụng. Kết quả trùng nhau không chứng minh cùng hàng, cùng chuyến hay còn quyền sở hữu. Không có lệnh mua, thay, gọi thú hoặc tiếp tục tự động trong bộ đọc. Chưa có nơi gọi bộ đọc trong Client đang chạy.
+- Trên toàn bộ class đã đọc, chỉ tìm thấy một lệnh putfield trực tiếp cho displayedGems tại vị trí 75 trong phương thức ba tham số của iliI1liil1llii111Ililil nêu trên. Chỉ một nhánh cập nhật cả tiền và ngọc. Không tìm thấy bằng chứng đây là biên nhận hồi sinh. Lớp hộp thoại chung có 61 vị trí gọi hàm khởi tạo trong 23 phương thức. Cần liên kết callback với đúng phiên, lần chết và kết quả từ game. Không dùng văn bản hộp thoại làm quyền chi.
+
+### Kết quả kiểm tra cấu hình
+
+Dùng bốn chuỗi đã lưu từ cửa sổ C# phục hồi, đưa từng chuỗi qua LoginCodec.frame trong JVM ngoại tuyến với cfg_master_auto bật, rồi chuyển phần cấu hình kết quả cho bộ đọc gốc mod.iIililIIl1iIli. Kiểm tra MODS_BOOT, MODS và hai phạm vi buon, autobuon của MODS_SCOPED. ModAutoTrade đọc 1000, 5000, 10000 ms tương ứng với ba lựa chọn Ngọc. Chuyển về 5 giây thường ghi LEGACY và 5000 ms. Nhãn GEM và LEGACY do bộ đọc cấu hình ứng viên nhận biết. Các lớp gốc chỉ chứng minh phần thời gian. Nhánh V3 gốc còn cộng độ trễ ngẫu nhiên 20–99 ms trước khi thực hiện thao tác cũ.
+
+Đã mở rộng đường kiểm tra --winforms có sẵn để đối chiếu tiếp với bộ đọc Java gốc, giới hạn đầu vào ở bốn khóa của bảy bản ghi đã xuất. Chạy lại từ dữ liệu lưu sẵn xác nhận thời gian Farm không đổi. Chưa chứng minh truyền trực tiếp giữa các tiến trình, cập nhật sau đăng nhập, hồi sinh, tiếp tục chuyến hoặc giữ thú trên Windows. Không khởi động game, không gọi giao dịch và không sửa bản nền.

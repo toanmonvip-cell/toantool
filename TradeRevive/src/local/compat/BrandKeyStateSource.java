@@ -3,10 +3,15 @@ package local.compat;
 import IIlIiIliiiillIi1lilii1lill1I.i1liII11l1IIi1l11III1;
 import IIlIiIliiiillIi1lilii1lill1I.i1liIIii1IlIl1illlIIilIl;
 import IIlIiIliiiillIi1lilii1lill1I.i1i11I1iil1lIl;
+import IIlIiIliiiillIi1lilii1lill1I.IIIiilililIilIli;
+import IIlIiIliiiillIi1lilii1lill1I.lilIl1i1l1I1Iili;
+import IIlIiIliiiillIi1lilii1lill1I.l1l11llilI1lllIi11;
+import IIlIiIliiiillIi1lilii1lill1I.llI1iiIIill1l111iIiI;
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import local.compat.GemReviveFlow.Mode;
+import local.compat.TradeGemHooks.Escort;
 import local.compat.TradeGemHooks.Owner;
 import local.compat.TradeGemHooks.State;
 import mod.ModAutoTrade;
@@ -26,10 +31,29 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private final Field legacyEnabled, v3Phase;
     private boolean invalid, sawAlive, wasDead;
     private long episode;
+    private Escort lastLivingEscort, waitingForEscort;
+    private final Field followingPlayer, followingMap, followingPet, cachedPetId, replacing;
+
+    // These fields are diagnostic only. Missing support must not invalidate
+    // unrelated player status or leave a previous pet attached to a new tick.
+    private static Field optionalField(Class<?> type, String name) {
+        try {
+            Field field = type.getDeclaredField(name);
+            field.setAccessible(true);
+            return field;
+        } catch (NoSuchFieldException | RuntimeException unavailable) {
+            return null;
+        }
+    }
 
     private BrandKeyStateSource(i1liII11l1IIi1l11III1 session, Thread reader,
             i1i11I1iil1lIl player, Field legacyEnabled, Field v3Phase) {
         this.v3Phase = v3Phase;
+        followingPlayer = optionalField(TradeEscort.class, "followingPlayer");
+        followingMap = optionalField(TradeEscort.class, "followingMap");
+        followingPet = optionalField(TradeEscort.class, "followingPet");
+        cachedPetId = optionalField(ModAutoTrade.class, "ill111lIli1ll1Ii1i11iIilli");
+        replacing = optionalField(ModAutoTradeV3.class, "lliIIiIi1IIl1iil111111l1");
         this.session = session;
         this.reader = reader;
         this.player = player;
@@ -84,18 +108,71 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
     }
 
+    // Never call the native pet finder. It may select a nearby candidate and
+    // overwrite the cached id. A stale followingPet may also outlive map removal.
+    private Escort observeEscort(int phase, long now) {
+        if (followingPlayer == null || followingMap == null || followingPet == null
+                || cachedPetId == null || replacing == null) return null;
+        try {
+            lilIl1i1l1I1Iili map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
+            llI1iiIIill1l111iIiI entities = i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+            if (map == null || entities == null) return null;
+            int mapId = map.IliIl1i11Ilii1li1II1iIl;
+            int zone = lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I;
+            int id = cachedPetId.getInt(null);
+            if (mapId < 0 || zone < 0 || id < 0 || replacing.getBoolean(null)) return null;
+            Object tracked;
+            synchronized (TradeEscort.class) {
+                if (followingPlayer.get(null) != player || followingMap.getInt(null) != mapId) return null;
+                tracked = followingPet.get(null);
+            }
+            if (tracked == player || !(tracked instanceof l1l11llilI1lllIi11)) return null;
+            l1l11llilI1lllIi11 pet = (l1l11llilI1lllIi11) tracked;
+            int index = entities.llil11il1iII1lI(pet);
+            if (index < 0 || entities.IIlIiIliiiillIi1lilii1lill1I(index) != pet
+                    || pet.IiIll1ii1lIll1i != id || pet.iIlii1I1Ili1iIIllIiI1IiIliI
+                    || pet.IlIIl1I1IIIililIil1iiI == 4 || pet.ilIII1111l1i1liIil11 <= 0) return null;
+            synchronized (TradeEscort.class) {
+                if (followingPlayer.get(null) != player || followingMap.getInt(null) != mapId
+                        || followingPet.get(null) != pet) return null;
+            }
+            if (map != IIIiilililIilIli.IIIiiiiliIl1Iiiii11 || mapId != map.IliIl1i11Ilii1li1II1iIl
+                    || zone != lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I
+                    || entities != i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I
+                    || cachedPetId.getInt(null) != id || replacing.getBoolean(null)) return null;
+            return new Escort(id, mapId, zone, phase, now);
+        } catch (IllegalAccessException | RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private boolean sameEscortContext(Escort prior, int phase) {
+        if (prior == null || prior.phase != phase || replacing == null) return false;
+        try {
+            lilIl1i1l1I1Iili map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
+            return map != null && prior.map == map.IliIl1i11Ilii1li1II1iIl
+                && prior.zone == lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I && !replacing.getBoolean(null);
+        } catch (IllegalAccessException | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
     // Logout can precede replacement of the socket, reader or player.
     // Close only this binding. The codec belongs to the Client and may already
     // hold a newer login's settings when an old logout callback arrives.
     @Override public synchronized void close() {
         invalid = true;
         sawAlive = wasDead = false;
+        lastLivingEscort = waitingForEscort = null;
     }
 
     @Override public synchronized State current() {
         if (Thread.currentThread() != thread) return null;
         long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         if (invalid || !sameSession()) return retire(now);
+        Escort previous = lastLivingEscort, before = waitingForEscort;
+        // A gap or an inconsistent sample must discard both observations.
+        lastLivingEscort = waitingForEscort = null;
         boolean old;
         int phase;
         try {
@@ -117,6 +194,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         boolean dead = status == 4;
         boolean hasHealth = player.ilIII1111l1i1liIil11 > 0;
         boolean alive = !dead && hasHealth;
+        boolean transporting = enabled && owner == Owner.TRADE_V3 && (phase == 2 || phase == 3);
+        Escort escort = transporting && alive ? observeEscort(phase, now) : null;
         // The client stores this as a long. Preserve its width, and do not
         // report an unstable read as a balance on the 32-bit client.
         if (displayed < 0 || displayed != player.I1lIl1l11lilIll111I11IIiIi) displayed = -1L;
@@ -131,20 +210,29 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
         if (!sameSession()) return retire(now);
         if (mode == null || status != player.IlIIl1I1IIIililIil1iiI
+                || hasHealth != (player.ilIII1111l1i1liIil11 > 0)
                 || dead == hasHealth || (old && v3))
             return new State(owner, null, false, true, false, false, now, 0, -1);
         if (alive) sawAlive = true;
-        if (dead && !wasDead && sawAlive) episode++;
+        if (dead && !wasDead && sawAlive) {
+            episode++;
+            before = previous;
+        }
+        // beforeTravel clears its tracker on death. The first living frame
+        // can precede reacquisition. Never carry a sample into a second death.
+        if (!transporting || !sameEscortContext(before, phase)) before = null;
+        if (escort == null) waitingForEscort = before;
+        lastLivingEscort = escort;
         wasDead = dead;
         // LoginCodec.current survives scoped merges and carries no session
         // provenance. Never project a cached GEM choice onto a new binding.
         Mode effective = mode == Mode.LEGACY ? Mode.LEGACY : null;
         return new State(owner, effective, enabled, true, sawAlive, dead, now,
-            dead ? episode : 0, -1, displayed, owner == Owner.TRADE_V3 ? phase : -1);
+            dead ? episode : 0, -1, displayed, owner == Owner.TRADE_V3 ? phase : -1, escort, before);
     }
 
     private State retire(long now) {
-        invalid = true;
+        close();
         return new State(Owner.NONE, null, false, false, false, false, now, 0, -1);
     }
 }

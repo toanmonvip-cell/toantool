@@ -9,6 +9,22 @@ import IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding;
 public final class TradeGemHooks {
     public enum Owner { NONE, TRADE, TRADE_V3 }
     public interface StateSource { State current(); }
+    /**
+     * Local V3 observation only. Neither the entity number nor phase identifies
+     * a server trip. No live game objects are kept across ticks.
+     */
+    public static final class Escort {
+        public final int entityId, map, zone, phase;
+        public final long observedAtMs;
+
+        Escort(int entityId, int map, int zone, int phase, long observedAtMs) {
+            this.entityId = entityId;
+            this.map = map;
+            this.zone = zone;
+            this.phase = phase;
+            this.observedAtMs = observedAtMs;
+        }
+    }
     public static final class State {
         public final Owner owner;
         public final GemReviveFlow.Mode mode;
@@ -18,16 +34,21 @@ public final class TradeGemHooks {
         public final long displayedGems;
         /** Raw V3 phase for comparison only. -1 means unavailable, never a trip ID. */
         public final int tradeV3Phase;
+        /** Optional observations, never a signal to buy, resume or confirm. */
+        public final Escort escort, escortBeforeDeath;
         /** Verified spendable balance, or -1 if unknown. */
         public final int gems;
         public State(Owner owner, GemReviveFlow.Mode mode, boolean enabled,
                      boolean connected, boolean known, boolean dead,
                      long nowMs, long deathId, int gems) {
-            this(owner, mode, enabled, connected, known, dead, nowMs, deathId, gems, -1L, -1);
+            this(owner, mode, enabled, connected, known, dead, nowMs, deathId, gems, -1L, -1, null, null);
         }
         State(Owner owner, GemReviveFlow.Mode mode, boolean enabled,
               boolean connected, boolean known, boolean dead,
-              long nowMs, long deathId, int gems, long displayedGems, int tradeV3Phase) {
+              long nowMs, long deathId, int gems, long displayedGems, int tradeV3Phase,
+              Escort escort, Escort escortBeforeDeath) {
+            this.escort = escort;
+            this.escortBeforeDeath = escortBeforeDeath;
             this.tradeV3Phase = tradeV3Phase;
             this.displayedGems = displayedGems;
             this.owner=owner; this.mode=mode; this.enabled=enabled;

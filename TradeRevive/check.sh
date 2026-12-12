@@ -30,6 +30,6 @@ done
 timeout 30 java -Xverify:all -Djava.awt.headless=true -cp 'classes:bundles/*' \
     local.compat.TradeGemHooksTest --client-config
 if [[ $# == 3 ]]; then
-    timeout 30 java -Xverify:all -Djava.awt.headless=true -cp 'classes:bundles/*' \
+    timeout 30 java -Xverify:all -Djava.awt.headless=true -Duser.home="$tmp" -cp 'classes:bundles/*' \
         local.compat.TradeGemHooksTest --winforms "$records"
 fi

@@ -50,13 +50,33 @@ public final class TradeGemHooksTest {
         java.util.List<String> records = java.nio.file.Files.readAllLines(java.nio.file.Paths.get(path));
         Mode[] modes = {Mode.LEGACY,Mode.LEGACY,Mode.LEGACY,Mode.LEGACY,Mode.GEM_1,Mode.GEM_5,Mode.GEM_10};
         if (records.size() != modes.length) throw new AssertionError("expected seven choices");
-        for (String prefix : new String[]{"MODS_BOOT|","MODS_SCOPED|autobuon|","MODS_SCOPED|buon|"}) {
-            for (int i : new int[]{4,0,5,1,6,2,3}) {
-                LoginCodec.frame(prefix + records.get(i));
+        // Only accept the four settings emitted by the WinForms export. Never
+        // send unrelated user-supplied commands to the native configuration reader.
+        int[] seconds = {1,5,10,1,1,5,10};
+        int[] slots = {0,1,2,0,0,1,2};
+        for (int i = 0; i < records.size(); i++) {
+            String expected = "db_hs=" + slots[i] + ";db_hs_sec=" + seconds[i]
+                + ";cfg_trade_gem_revive=" + modes[i] + ";cfg_trade_village=" + (i == 3 ? 1 : 0);
+            if (!expected.equals(records.get(i))) throw new AssertionError("Invalid WinForms record " + i);
+        }
+        if (BrandKeyStateSource.bind() != null) throw new AssertionError("Offline JVM required");
+        long farmDelay = LoginCodec.reviveDelayMillis();
+        for (String prefix : new String[]{"MODS_BOOT|","MODS|","MODS_SCOPED|autobuon|","MODS_SCOPED|buon|"}) {
+            // Alternate durations to detect a parser that left the previous value in place.
+            for (int i : new int[]{5,2,4,1,6,3,0}) {
+                String frame = LoginCodec.frame(prefix + "cfg_master_auto=1;" + records.get(i));
                 requireMode(modes[i]);
+                if (!frame.startsWith("MODS_BOOT|") && !frame.startsWith("MODS|"))
+                    throw new AssertionError("Unexpected configuration output");
+                // Real settings consumer after LoginCodec, without starting a login or game tick.
+                mod.iIililIIl1iIli.IIlIiIliiiillIi1lilii1lill1I(frame.substring(frame.indexOf('|') + 1));
+                if (mod.ModAutoTrade.IIlIiIliiiillIi1lilii1lill1I() != seconds[i] * 1000L)
+                    throw new AssertionError("Trade delay mismatch at " + prefix + i);
+                if (LoginCodec.reviveDelayMillis() != farmDelay)
+                    throw new AssertionError("Trade options changed the Farm delay");
             }
         }
-        System.out.println("PASS: 7 WinForms records through full and both scoped LoginCodec routes");
+        System.out.println("PASS: 7 saved WinForms records through LoginCodec and native ModAutoTrade on 4 routes, Farm delay unchanged");
     }
 
     public static void main(String[] args) throws Exception {
