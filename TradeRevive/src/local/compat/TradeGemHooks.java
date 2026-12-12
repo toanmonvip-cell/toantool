@@ -16,16 +16,19 @@ public final class TradeGemHooks {
         public final long nowMs, deathId;
         /** Displayed wallet value. Does not grant spending authority. */
         public final long displayedGems;
+        /** Raw V3 phase for comparison only. -1 means unavailable, never a trip ID. */
+        public final int tradeV3Phase;
         /** Verified spendable balance, or -1 if unknown. */
         public final int gems;
         public State(Owner owner, GemReviveFlow.Mode mode, boolean enabled,
                      boolean connected, boolean known, boolean dead,
                      long nowMs, long deathId, int gems) {
-            this(owner, mode, enabled, connected, known, dead, nowMs, deathId, gems, -1L);
+            this(owner, mode, enabled, connected, known, dead, nowMs, deathId, gems, -1L, -1);
         }
         State(Owner owner, GemReviveFlow.Mode mode, boolean enabled,
               boolean connected, boolean known, boolean dead,
-              long nowMs, long deathId, int gems, long displayedGems) {
+              long nowMs, long deathId, int gems, long displayedGems, int tradeV3Phase) {
+            this.tradeV3Phase = tradeV3Phase;
             this.displayedGems = displayedGems;
             this.owner=owner; this.mode=mode; this.enabled=enabled;
             this.connected=connected; this.known=known; this.dead=dead;

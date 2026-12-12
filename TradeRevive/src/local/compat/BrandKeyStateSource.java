@@ -23,12 +23,13 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private final i1liII11l1IIi1l11III1 session;
     private final Thread reader;
     private final i1i11I1iil1lIl player;
-    private final Field legacyEnabled;
+    private final Field legacyEnabled, v3Phase;
     private boolean invalid, sawAlive, wasDead;
     private long episode;
 
     private BrandKeyStateSource(i1liII11l1IIi1l11III1 session, Thread reader,
-            i1i11I1iil1lIl player, Field legacyEnabled) {
+            i1i11I1iil1lIl player, Field legacyEnabled, Field v3Phase) {
+        this.v3Phase = v3Phase;
         this.session = session;
         this.reader = reader;
         this.player = player;
@@ -48,7 +49,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (player == null) return null;
         Field legacy = ModAutoTrade.class.getDeclaredField("i1iIi1lI1lii1i1lll1iil11");
         legacy.setAccessible(true);
-        return new BrandKeyStateSource(session, reader, player, legacy);
+        // Same raw field as TradeSupport.phase(). Do not invoke beforeTick()
+        // or the pet lookup: both can change the trip while inspecting it.
+        Field phase = ModAutoTradeV3.class.getDeclaredField("lI1i1ll1iIIlll1IIiii");
+        phase.setAccessible(true);
+        return new BrandKeyStateSource(session, reader, player, legacy, phase);
     }
 
     private boolean sameSession() {
@@ -92,8 +97,10 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         if (invalid || !sameSession()) return retire(now);
         boolean old;
+        int phase;
         try {
             old = legacyEnabled.getBoolean(null);
+            phase = v3Phase.getInt(null);
         } catch (IllegalAccessException e) {
             return retire(now);
         }
@@ -113,6 +120,15 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         // The client stores this as a long. Preserve its width, and do not
         // report an unstable read as a balance on the 32-bit client.
         if (displayed < 0 || displayed != player.I1lIl1l11lilIll111I11IIiIi) displayed = -1L;
+        try {
+            if (old != legacyEnabled.getBoolean(null)
+                    || v3 != ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I
+                    || (v3 && phase != v3Phase.getInt(null)))
+                return sameSession() ? new State(Owner.NONE, null, false, true, false, false, now, 0, -1)
+                                     : retire(now);
+        } catch (IllegalAccessException e) {
+            return retire(now);
+        }
         if (!sameSession()) return retire(now);
         if (mode == null || status != player.IlIIl1I1IIIililIil1iiI
                 || dead == hasHealth || (old && v3))
@@ -120,7 +136,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (alive) sawAlive = true;
         if (dead && !wasDead && sawAlive) episode++;
         wasDead = dead;
-        return new State(owner, mode, enabled, true, sawAlive, dead, now, dead ? episode : 0, -1, displayed);
+        // LoginCodec.current survives scoped merges and carries no session
+        // provenance. Never project a cached GEM choice onto a new binding.
+        Mode effective = mode == Mode.LEGACY ? Mode.LEGACY : null;
+        return new State(owner, effective, enabled, true, sawAlive, dead, now,
+            dead ? episode : 0, -1, displayed, owner == Owner.TRADE_V3 ? phase : -1);
     }
 
     private State retire(long now) {
