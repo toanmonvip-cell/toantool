@@ -29,16 +29,14 @@ public final class TradeGemHooksTest {
         LoginCodec.frame("MODS_BOOT|db_hs=1;db_hs_sec=5;cfg_revive_seconds=5");
         requireMode(Mode.LEGACY);
         if (LoginCodec.reviveDelayMillis() != 5000) throw new AssertionError("Farm delay");
-        for (Mode mode : new Mode[]{Mode.GEM_1, Mode.GEM_5, Mode.GEM_10}) {
-            LoginCodec.frame("MODS_SCOPED|autobuon|cfg_trade_gem_revive=" + mode.name());
-            requireMode(mode);
-            LoginCodec.frame("MODS_SCOPED|buon|db_hs_sec=10");
-            requireMode(mode);
-            LoginCodec.frame("MODS_SCOPED|buon|cfg_trade_gem_revive=LEGACY");
-            requireMode(Mode.LEGACY);
-        }
-        LoginCodec.frame("MODS|cfg_trade_gem_revive=GEM_10");
+        LoginCodec.frame("MODS_SCOPED|autobuon|cfg_trade_gem_revive=GEM_5");
+        requireMode(Mode.LEGACY); // incomplete record
+        LoginCodec.frame("MODS|cfg_trade_gem_revive=GEM_10;db_hs_sec=10;db_hs=2;cfg_trade_village=0");
         requireMode(Mode.GEM_10);
+        LoginCodec.frame("MODS_SCOPED|buon|db_hs_sec=5");
+        requireMode(Mode.LEGACY); // mismatched delay
+        LoginCodec.frame("MODS_SCOPED|buon|db_hs_sec=10;cfg_trade_village=1");
+        requireMode(Mode.LEGACY);
         LoginCodec.frame("MODS_BOOT|db_hs_sec=10");
         requireMode(Mode.LEGACY);
         System.out.println("PASS: disconnected binding and real LoginCodec full/scoped config in memory");
@@ -48,7 +46,24 @@ public final class TradeGemHooksTest {
         if (BrandKeyStateSource.configuredMode() != expected) throw new AssertionError(expected);
     }
 
+    private static void readWinForms(String path) throws Exception {
+        java.util.List<String> records = java.nio.file.Files.readAllLines(java.nio.file.Paths.get(path));
+        Mode[] modes = {Mode.LEGACY,Mode.LEGACY,Mode.LEGACY,Mode.LEGACY,Mode.GEM_1,Mode.GEM_5,Mode.GEM_10};
+        if (records.size() != modes.length) throw new AssertionError("expected seven choices");
+        for (String prefix : new String[]{"MODS_BOOT|","MODS_SCOPED|autobuon|","MODS_SCOPED|buon|"}) {
+            for (int i : new int[]{4,0,5,1,6,2,3}) {
+                LoginCodec.frame(prefix + records.get(i));
+                requireMode(modes[i]);
+            }
+        }
+        System.out.println("PASS: 7 WinForms records through full and both scoped LoginCodec routes");
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length == 2 && args[0].equals("--winforms")) {
+            readWinForms(args[1]);
+            return;
+        }
         if (args.length == 1 && args[0].equals("--client-config")) {
             checkClientConfig();
             return;

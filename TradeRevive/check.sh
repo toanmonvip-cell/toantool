@@ -21,6 +21,7 @@ with ZipFile(sys.argv[1]) as package:
 PY
 java -jar "$2" -1.8 -encoding UTF-8 -bootclasspath "$tmp/rt.jar" \
   -cp "$tmp/bundles/core.jar:$tmp/bundles/mod-auto-dibuon.jar:$tmp/bundles/mod-auto-farm.jar" -d "$tmp/classes" "$here/src" "$here/tests"
+if [[ $# == 3 ]]; then records=$(realpath "$3"); fi
 cd "$tmp"
 for test in local.compat.{GemReviveFlow,GemReviveBridge,TradeGemHooks}Test \
     IIlIiIliiiillIi1lilii1lill1I.NativeDialogTest; do
@@ -28,3 +29,7 @@ for test in local.compat.{GemReviveFlow,GemReviveBridge,TradeGemHooks}Test \
 done
 timeout 30 java -Xverify:all -Djava.awt.headless=true -cp 'classes:bundles/*' \
     local.compat.TradeGemHooksTest --client-config
+if [[ $# == 3 ]]; then
+    timeout 30 java -Xverify:all -Djava.awt.headless=true -cp 'classes:bundles/*' \
+        local.compat.TradeGemHooksTest --winforms "$records"
+fi

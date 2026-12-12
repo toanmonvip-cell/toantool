@@ -64,10 +64,14 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource {
             try {
                 Field field = LoginCodec.class.getDeclaredField("current");
                 field.setAccessible(true);
-                Object value = ((Map<?, ?>) field.get(null)).get("cfg_trade_gem_revive");
-                if ("GEM_1".equals(value)) return Mode.GEM_1;
-                if ("GEM_5".equals(value)) return Mode.GEM_5;
-                if ("GEM_10".equals(value)) return Mode.GEM_10;
+                Map<?, ?> fields = (Map<?, ?>) field.get(null);
+                if (!"0".equals(fields.get("cfg_trade_village"))) return Mode.LEGACY;
+                Object value = fields.get("cfg_trade_gem_revive");
+                Object delay = fields.get("db_hs_sec");
+                Object slot = fields.get("db_hs");
+                if ("GEM_1".equals(value) && "1".equals(delay) && "0".equals(slot)) return Mode.GEM_1;
+                if ("GEM_5".equals(value) && "5".equals(delay) && "1".equals(slot)) return Mode.GEM_5;
+                if ("GEM_10".equals(value) && "10".equals(delay) && "2".equals(slot)) return Mode.GEM_10;
                 return Mode.LEGACY;
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
                 return null;
