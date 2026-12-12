@@ -11,14 +11,14 @@ DLL gốc có thể tự trích xuất thư viện SQLite đi kèm vào thư m�
 
 ## Cách kiểm tra
 
-FormCheck khởi tạo B.c(true) trong từng tiến trình riêng và thêm bốn lựa chọn vào CboHoiSinhBuon. B.c.A() tạo từ điển gốc. TradeReviveOptions.Save bổ sung hai trường tường minh trước khi gửi. B.c.A(IDictionary) nạp số giây trước khi TradeReviveOptions.Restore nạp phương thức. Đổi về lựa chọn cũ phải xóa quyền chi ngọc bằng LEGACY. Chế độ Về làng chỉ có cờ cấu hình riêng. Client cũ đọc nhãn này thành 1 giây nên không dùng bản thử để điều khiển nhân vật.
+Gói ZIP ở commit 54f847b chỉ kiểm tra bảng B.c. Mã nguồn mới dùng cửa sổ a.d với C.c = 9 trong Tool Xiang.Runtime.dll gốc. Sau khi cửa sổ nạp loadedOptions, BindTradeForm bổ sung bốn mục và khôi phục phương thức từ cả chỉ số lẫn số giây. Mỗi cửa sổ giữ riêng lựa chọn cuối trước khi các control bị hủy.
 
-Tệp options.txt chứa bốn trường cho mỗi lựa chọn, không có thông tin đăng nhập. Từ gốc kho mã có thể kiểm tra tệp với Java bằng:
+Hàm Áp dụng a.d.A(object,EventArgs) tạo lại string_0 từ các mục gốc. Cần đăng ký BindTradeForm trước trình nhận Event_0 của từng dòng để bổ sung phương thức và cờ về làng sau bước tạo chuỗi. Bốn lựa chọn ngoài Ngọc ghi LEGACY để xóa lựa chọn Ngọc cũ. Về làng chỉ lưu cờ, vì bộ đọc gốc diễn giải nhãn này thành 1 giây.
+
+FormCheck dùng trình nhận ngoại tuyến gọi C.b.J(string,string) với dữ liệu từng dòng thử. Chương trình kiểm tra giữ nguyên trường stand rồi xuất riêng bốn trường hồi sinh vào options.txt. Tiến trình thứ hai mở lại cửa sổ với các trường này. Kiểm tra Java dùng lệnh sau từ gốc kho.
 
 ```sh
 bash TradeRevive/check.sh "$ZIP" "$ECJ" /path/to/options.txt
 ```
 
-Bài thử này không gọi hàm Áp dụng lại của cửa sổ chính, không xác nhận lưu theo nhân vật hoặc đường truyền sang tiến trình đang chơi. Cần tích hợp ba lệnh Attach, Save, Restore vào vòng đời B.c tại nơi được hỗ trợ và kiểm chứng đường đi qua a.d.V(string). Chưa có phần mở hộp thoại hay giao dịch trong gói này.
-
-Build từ gốc kho với `dotnet build TradeRevive/WinForms/FormCheck.csproj -c Release`. Bản kiểm tra Linux dùng Mono với một bản sao DLL thử riêng trả 96 DPI cho 13 chỗ gọi Control.DeviceDpi vì thư viện Mono không có thuộc tính này. Windows chỉ nhận SHA-256 DLL gốc. Không đóng gói hoặc phân phối DLL của Client.
+Build bằng `dotnet build TradeRevive/WinForms/FormCheck.csproj -c Release`. Lần chạy Linux dùng Mono với bản sao thư viện System.Windows.Forms hỗ trợ DeviceDpi 96. DLL Client vẫn giữ nguyên. Chưa kiểm tra Windows, SQLite hoặc phiên Java đang chơi. Client đang chạy chưa đăng ký BindTradeForm.

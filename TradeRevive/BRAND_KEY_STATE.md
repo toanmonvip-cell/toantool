@@ -39,6 +39,12 @@ Tệp Tool Xiang/Tool Xiang.Runtime.dll. RVA chỉ dùng để đối chiếu đ
 - B.c.A() RVA 0xab95c lấy phần đầu nhãn và TryParse, mặc định 1. IL_0262–02b7 ghi chỉ số 0/1/2 và số giây. Vì vậy Về làng cũng có thể bị mất. a.d.V(string) RVA 0x801e0 nhập từ điển này vào cấu hình. Các hàm gọi gồm a.d.C(), p(), aR(). Cần nguồn xử lý Áp dụng lại, lưu từng nhân vật và gửi tới phiên tương ứng.
 - Đã kiểm tra LoginCodec thật với MODS_BOOT, MODS và MODS_SCOPED. Đề xuất GEM_1, GEM_5, GEM_10 cho ba mục Ngọc. Mỗi lần chọn lại một trong bốn mục cũ cần ghi LEGACY rõ ràng vì bản cập nhật từng phần giữ khóa trước đó. LEGACY chỉ tắt Ngọc. Chưa có ánh xạ Về làng độc lập đã xác minh. Chưa kiểm thử lưu trên đĩa hoặc nạp lại Windows.
 
+## Ranh giới kiểm chứng cấu hình
+
+Trong FormCheck, TradeReviveOptions.BindTradeForm bổ sung các mục trên a.d và ghi hai khóa vào string_0 trong Event_0. Đã chạy hàm Áp dụng và C.b.J với dữ liệu ngoại tuyến cho cả bảy lựa chọn. Xem WinForms/README.md.
+
+Trong Client cần điểm đăng ký được hỗ trợ ngay sau khi tạo a.d và trước trình nhận Event_0 của trình quản lý dòng. Qua đọc mã, C.b.A(List<DataGridViewRow>,string,bool) tại RVA 0x118778 gọi C.b.J tại IL_024d trên đường ghép thông thường. Cần kiểm tra tiếp C.b.S(string) tại IL_0458 và A.H.B(List<DataGridViewRow>,string) tại IL_047d với phiên thử để đối chiếu các khóa đến đúng LoginCodec. Chưa chạy đường này hoặc gắn BrandKeyStateSource.bind vào sự kiện đăng nhập và đổi phiên.
+
 ## Hộp thoại và hành trình
 
 i1i11I1iil1lIl(int,byte,String,int,int) tạo nút Hồi sinh. Hàm

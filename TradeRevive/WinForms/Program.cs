@@ -38,45 +38,52 @@ class Program
                 && !(Type.GetType("Mono.Runtime") != null && digest == "0cfa1e4829e240972617f8140c096d2f7824c2b1b5f8356f83d5c1d7d78d1a86"))
                 throw new InvalidDataException("Wrong DLL version");
         }
-        Type type = Assembly.LoadFrom(path).GetType("B.c",true);
-        var save = type.GetMethod("A",F,null,Type.EmptyTypes,null);
-        var load = type.GetMethod("A",F,null,new[]{typeof(IDictionary<string,string>)},null);
+        var assembly = Assembly.LoadFrom(path);
+        Type type = assembly.GetType("a.d", true);
+        var trade = Enum.ToObject(assembly.GetType("C.c", true), 9);
+        var apply = type.GetMethod("A", F, null, new[]{typeof(object),typeof(EventArgs)}, null);
+        var merge = assembly.GetType("C.b",true).GetMethod("J", BindingFlags.Static |
+            BindingFlags.Public | BindingFlags.NonPublic, null, new[]{typeof(string),typeof(string)}, null);
         bool read = args.Length == 1 && args[0] == "--read";
         var lines = read ? File.ReadAllLines("options.txt") : new string[7];
         if (lines.Length != 7) throw new InvalidDataException();
-        using (var panel = (Control)Activator.CreateInstance(type,F,null,new object[]{true},null))
+        foreach (int i in new[]{4,0,5,1,6,2,3})
         {
-            var box = (ComboBox)type.GetProperty("CboHoiSinhBuon",F).GetValue(panel);
-            TradeReviveOptions.Attach(box);
-            foreach (int i in new[]{4,0,5,1,6,2,3})
+            // Start legacy choices with a prior gem selection, and vice versa.
+            string previous = read ? lines[i] : i < 4
+                ? "db_hs=1;db_hs_sec=5;cfg_trade_gem_revive=GEM_5;cfg_trade_village=0"
+                : "db_hs=0;db_hs_sec=1";
+            string marker = "stand=" + (i % 2);
+            string row = marker + ";" + previous;
+            using (var form = (Form)Activator.CreateInstance(type,F,null,new[]{trade,"TEST",row},null))
             {
-                if (read)
-                {
-                    var values = lines[i].Split(';').Select(v=>v.Split('=')).ToDictionary(p=>p[0],p=>p[1]);
-                    load.Invoke(panel,new object[]{values});
-                    TradeReviveOptions.Restore(box,values);
-                    if (box.SelectedIndex != i) throw new Exception("Reload failed at " + i);
-                }
-                else box.SelectedIndex = i;
-                var map = (Dictionary<string,string>)save.Invoke(panel,null);
-                var original = new Dictionary<string,string>(map);
-                TradeReviveOptions.Save(box,map);
-                foreach (var pair in original)
-                    if (map[pair.Key] != pair.Value)
-                        throw new InvalidDataException("Unexpected change to a native field");
-                if (map[TradeReviveOptions.VillageKey] != (i == 3 ? "1" : "0"))
-                    throw new InvalidDataException("Village flag mismatch");
+                var box = TradeReviveOptions.BindTradeForm(form);
+                if (!read) box.SelectedIndex = i;
+                if (box.SelectedIndex != i) throw new Exception("Reload failed at " + i);
+                string label = box.Text;
+                int calls = 0;
+                EventHandler consumer = (sender,e) => {
+                    string raw = (string)type.GetField("string_0", F).GetValue(form);
+                    row = (string)merge.Invoke(null, new object[]{row,raw});
+                    ++calls;
+                };
+                type.GetMethod("add_Event_0", F).Invoke(form,new object[]{consumer});
+                apply.Invoke(form,new object[]{form,EventArgs.Empty});
+                if (calls != 1 || !row.Split(';').Contains(marker)) throw new Exception("Row merge failed");
+                var map = row.Split(';').Where(v=>v.Contains("=")).Select(v=>v.Split(new[]{'='},2))
+                    .ToDictionary(p=>p[0],p=>p[1]);
+                if (map[TradeReviveOptions.VillageKey] != (i == 3 ? "1" : "0")
+                    || map[TradeReviveOptions.ModeKey] != Modes[i]) throw new Exception("Mode mismatch");
                 if (i != 3)
                 {
                     int slot = i < 3 ? i : i - 4;
                     if (map["db_hs"] != slot.ToString() || map["db_hs_sec"] != new[]{"1","5","10"}[slot])
                         throw new InvalidDataException("Delay mismatch");
                 }
-                if (map[TradeReviveOptions.ModeKey] != Modes[i]) throw new Exception("Mode mismatch");
                 string output = string.Join(";", Keys.Select(k=>k+"="+map[k]));
                 if (read && lines[i]!=output) throw new Exception("Round trip failed");
                 lines[i] = output;
-                Console.WriteLine(box.Text+" -> "+output);
+                Console.WriteLine(label+" -> "+output);
             }
         }
         if (!read) using (var file = new StreamWriter(new FileStream("options.txt", FileMode.CreateNew, FileAccess.Write)))
