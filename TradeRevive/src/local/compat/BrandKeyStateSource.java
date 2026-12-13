@@ -8,6 +8,7 @@ import IIlIiIliiiillIi1lilii1lill1I.lilIl1i1l1I1Iili;
 import IIlIiIliiiillIi1lilii1lill1I.l1l11llilI1lllIi11;
 import IIlIiIliiiillIi1lilii1lill1I.llI1iiIIill1l111iIiI;
 import java.lang.reflect.Field;
+import IIlIiIliiiillIi1lilii1lill1I.iiIi11ll11i1Il1iII1I1Ii;
 import IIlIiIliiiillIi1lilii1lill1I.ii1lI11l1IIIiiiiilIili;
 import IIlIiIliiiillIi1lilii1lill1I.lII1i11iIlIililIli;
 import IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding;
@@ -292,8 +293,116 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         return notice.contains("hanh trang day") || notice.contains("da day");
     }
 
+    // One client class loader per tab. Never retain a session, entity,
+    // payment receipt or death across reconnect.
+    private static final class Trip {
+        final String name;
+        final int actor, kind;
+        final long slotKey;
+        int last, previous = -1;
+        long seen = System.nanoTime();
+        Trip(String name, int actor, long slotKey, int kind, int map) {
+            this.name = name;
+            this.actor = actor;
+            this.slotKey = slotKey;
+            this.kind = kind;
+            last = map;
+        }
+    }
+    private static volatile Trip trip;
+    private Trip active;
+    private int scannedMap = -1, misses;
+    private long missingSince;
+    private boolean returning;
+    private static final ThreadLocal<Integer> returnMap = new ThreadLocal<Integer>();
+
+    public static int guildReturnMap() {
+        Integer target = returnMap.get();
+        returnMap.remove();
+        return target == null ? -1 : target;
+    }
+
+    private static int kind(l1l11llilI1lllIi11 pet) {
+        return pet instanceof iiIi11ll11i1Il1iII1I1Ii
+            ? ((iiIi11ll11i1Il1iII1I1Ii)pet).i1iiIi11IIilI1IiiIl11 : -1;
+    }
+
+    private static long slotKey() throws Exception {
+        // Same two numeric components as TradeSupport.loadIdentity().
+        String cls = "mod.iIililIIl1iIli";
+        int a = ((Number)TaskBridge.s(cls, "IliIl1i11Ilii1li1II1iIl")).intValue();
+        int b = ((Number)TaskBridge.s(cls, "lIlIIIIIiiiiII1l1l1iII1l1")).intValue();
+        return ((long)a << 32) | (b & 0xffffffffL);
+    }
+
+    private boolean owned(l1l11llilI1lllIi11 pet) {
+        String name = player.lil11iIIiII111l1iI1ili1I;
+        if (pet == null || name == null || name.isEmpty() || !name.equalsIgnoreCase(petOwner(pet))
+                || pet.IiIll1ii1lIll1i < 0 || pet.iIlii1I1Ili1iIIllIiI1IiIliI
+                || pet.IlIIl1I1IIIililIil1iiI == 4 || pet.ilIII1111l1i1liIil11 <= 0
+                || !pet.IIIiiiiliIl1Iiiii11()) return false;
+        llI1iiIIill1l111iIiI list = i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+        if (list == null) return false;
+        boolean found = false;
+        for (int i = 0; i < list.llil11il1iII1lI(); i++) {
+            Object entry = list.IIlIiIliiiillIi1lilii1lill1I(i);
+            if (entry == pet) { found = true; continue; }
+            if (!(entry instanceof l1l11llilI1lllIi11)) continue;
+            l1l11llilI1lllIi11 other = (l1l11llilI1lllIi11)entry;
+            if (!other.iIlii1I1Ili1iIIllIiI1IiIliI && other.IIIiiiiliIl1Iiiii11()
+                    && (other.IiIll1ii1lIll1i == pet.IiIll1ii1lIll1i
+                        || name.equalsIgnoreCase(petOwner(other)))) return false;
+        }
+        return found && list == i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+    }
+
+    private int scanTrip(int map, int phase, Object token) throws Exception {
+        Trip t = active;
+        if (t == null || t != trip || map < 0 || (phase != 0 && phase != 2)
+                || !t.name.equals(player.lil11iIIiII111l1iI1ili1I)
+                || t.actor != player.IiIll1ii1lIll1i) return 0;
+        if (map != scannedMap) {
+            ModAutoTrade.iIililIIl1iIli();
+            scannedMap = map;
+            misses = 0;
+            missingSince = System.nanoTime();
+        }
+        l1l11llilI1lllIi11 pet = ModAutoTrade.llIIilIiiiIl1lII11();
+        long now = System.nanoTime();
+        if (token != routeReceipt || !sameSession() || activeTradeLeaseId() == 0) return 0;
+        if (pet == null || !owned(pet) || kind(pet) != t.kind) {
+            if (pet != null || i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I == null) {
+                guildSighting = null;
+                return 0;
+            }
+            if (misses++ == 0) missingSince = now;
+            if (map == 8 || now - missingSince < TimeUnit.SECONDS.toNanos(2)) return 0;
+            if (!returning && map == t.last && misses < 60) return 0;
+            int target = map == t.last ? t.previous : t.last;
+            if (returning && map == recoveryGoal) return 0;
+            if (!returning) recoveryGoal = target;
+            if (recoveryGoal < 0 || recoveryGoal == map) return 0;
+            if (!returning) traceGuild("RETURN_FOR_ESCORT");
+            returning = true;
+            returnMap.set(recoveryGoal);
+            return 6;
+        }
+        if (misses > 0 || loadingPet != pet) traceGuild("OWNED_ESCORT_FOUND");
+        misses = 0;
+        returning = false;
+        if (map != t.last) { t.previous = t.last; t.last = map; }
+        t.seen = now;
+        loadingPet = pet;
+        loadingId = pet.IiIll1ii1lIll1i;
+        if (map == 8) { trip = null; guildSighting = null; return 0; }
+        if (phase == 0) return 3;
+        rememberElephant(pet, map, token);
+        return 4;
+    }
+    private int recoveryGoal = -1;
+
     // 0 stops travel, 1/2 use native routing, 3 starts phase 2 once,
-    // 4 runs the existing V3 escort. Never invoke the regular shop or sale.
+    // 4 runs the existing V3 escort, 6 returns to a previously verified map. Never invoke the regular shop or sale.
     synchronized int guildDestination() {
         Object token = routeReceipt;
         try {
@@ -313,13 +422,16 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 loadingPet = null;
             }
             int phase = v3Phase.getInt(null);
-            l1l11llilI1lllIi11 pet = ModAutoTrade.llIIilIiiiIl1lII11();
-            if (escortStarted) {
-                if (phase != 2 || !elephant(pet) || pet.IiIll1ii1lIll1i != loadingId
-                        || map.IliIl1i11Ilii1li1II1iIl == 8) return 0;
-                rememberElephant(pet, map.IliIl1i11Ilii1li1II1iIl, token);
-                return 4;
+            if (!escortStarted && trip != null) {
+                Trip t = trip;
+                if (t == null || !t.name.equals(player.lil11iIIiII111l1iI1ili1I)
+                        || t.actor != player.IiIll1ii1lIll1i || t.slotKey != slotKey()
+                        || System.nanoTime() - t.seen > TimeUnit.MINUTES.toNanos(5)) return 0;
+                active = t;
+                escortStarted = true;
             }
+            if (escortStarted) return scanTrip(map.IliIl1i11Ilii1li1II1iIl, phase, token);
+            l1l11llilI1lllIi11 pet = ModAutoTrade.llIIilIiiiIl1lII11();
             if (phase != 0) return 0;
             int distance = Math.abs(player.l1IilIi1ilil1lli1I1lii1Ill - 336)
                 + Math.abs(player.l11iliIII1ii1lilI1IlIl - 432);
@@ -375,6 +487,13 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                     || notice.equals(event.notice) || !fullCargoNotice(notice)
                     || mod.liliIl1li11l1IIilIlI1l1l.l1lli1lIliIiiiIliIilII
                     || token != routeReceipt || !sameSession()) return 0;
+            long slot = slotKey();
+            if (!owned(pet) || kind(pet) < 0 || token != routeReceipt) return 0;
+            trip = active = new Trip(player.lil11iIIiII111l1iI1ili1I,
+                player.IiIll1ii1lIll1i, slot, kind(pet), 52);
+            scannedMap = 52;
+            returning = false;
+            misses = 0;
             escortStarted = true;
             return 3;
         } catch (Exception | LinkageError unavailable) { return 0; }
@@ -469,6 +588,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
         if (choice != null) {
             guildRoute = !"0".equals(choice);
+            if (!guildRoute) trip = null;
             if ("1".equals(choice)) routeReceipt = new Object();
         }
         guildOptions(raw.substring(start));
@@ -635,11 +755,12 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private long sightingLease;
     private Object sightingToken, pinnedGuildToken;
     private l1l11llilI1lllIi11 sightedPet;
-    private boolean waitingLogged;
     private String sightedOwner;
 
     private static String petOwner(l1l11llilI1lllIi11 pet) {
         String owner = pet.lIlI11lIIl1ll1II1IIill();
+        if ((owner == null || owner.trim().isEmpty()) && pet instanceof iiIi11ll11i1Il1iII1I1Ii)
+            owner = ((iiIi11ll11i1Il1iII1I1Ii)pet).lIll11iill11iI1;
         return owner == null ? "" : owner.trim();
     }
 
@@ -670,13 +791,12 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         pinnedGuildToken = sightingToken;
         pinnedEscort = seen;
         pinnedPet = sightedPet;
-        waitingLogged = false;
         traceGuild("DEATH_ESCORT_PINNED");
         return true;
     }
 
-    private boolean guildPetMatches(boolean allowMissing) {
-        if (!guildRoute || !escortStarted || pinnedGuildToken == null
+    private boolean guildPetMatchesAtDeath() {
+        if (active == null || active != trip || !guildRoute || !escortStarted || pinnedGuildToken == null
                 || pinnedGuildToken != loadingToken || pinnedGuildToken != routeReceipt
                 || pinnedEscort == null || pinnedEscort.entityId != loadingId
                 || !sameEscortContext(pinnedEscort, 2)) return false;
@@ -685,7 +805,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             if (current == null) {
                 // Absence is tolerable during death only. A visible conflict is not.
                 llI1iiIIill1l111iIiI entities = i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
-                if (!allowMissing || entities == null || entities.llil11il1iII1lI(pinnedPet) >= 0)
+                if (entities == null || entities.llil11il1iII1lI(pinnedPet) >= 0)
                     return false;
                 // An entity with the same ID but unknown ownership is a conflict.
                 for (int i = 0; i < entities.llil11il1iII1lI(); i++) {
@@ -695,22 +815,10 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 }
                 return entities == i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
             }
-            if (!elephant(current) || current.IiIll1ii1lIll1i != loadingId) return false;
+            if (!owned(current) || kind(current) != active.kind || current.IiIll1ii1lIll1i != loadingId) return false;
             String owner = petOwner(current);
             if (!sightedOwner.isEmpty() && !sightedOwner.equalsIgnoreCase(owner)) return false;
-            if (current == pinnedPet) return originalPetPresent();
-            // A rebuilt object may be adopted only after revival. An ID alone
-            // cannot distinguish a new pet from the one that was being led.
-            if (allowMissing || owner.isEmpty() || !owner.equalsIgnoreCase(sightedOwner)
-                    || !owner.equalsIgnoreCase(player.lil11iIIiII111l1iI1ili1I)
-                    || current.getClass() != pinnedPet.getClass()) return false;
-            llI1iiIIill1l111iIiI entities = i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
-            if (entities == null || entities.llil11il1iII1lI(pinnedPet) >= 0) return false;
-            l1l11llilI1lllIi11 prior = pinnedPet;
-            pinnedPet = current;
-            if (originalPetPresent()) return true;
-            pinnedPet = prior;
-            return false;
+            return current == pinnedPet && originalPetPresent();
         } catch (RuntimeException | LinkageError unavailable) { return false; }
     }
 
@@ -756,15 +864,14 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             releaseEscort();
             return false;
         }
-        boolean found = pinnedGuildToken == null ? originalPetPresent() : guildPetMatches(false);
-        if (!found || (s.escort != null && observedPet != pinnedPet)) {
-            if (pinnedGuildToken != null && !waitingLogged) {
-                traceGuild("ALIVE_WAITING_FOR_ELEPHANT");
-                waitingLogged = true;
-            }
+        // Once alive, hand off to the same guarded V3 scan as a map change.
+        // No purchase path is reachable while this trip remains pending.
+        if (pinnedGuildToken != null) {
+            if (active == null || active != trip || !escortStarted) return true;
+            traceGuild("ALIVE_SCAN_ESCORT");
+        } else if (!originalPetPresent() || (s.escort != null && observedPet != pinnedPet)) {
             return true;
         }
-        if (pinnedGuildToken != null) traceGuild("ALIVE_ESCORT_RESTORED");
         releaseEscort();
         return false;
     }
@@ -775,7 +882,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 && wasDead && holdItemRevive() && livingLease == s.tradeV3LeaseId
                 && activeTradeLeaseId() == livingLease && pinnedEscort != null
                 && (pinnedGuildToken == null ? !guildRoute && originalPetPresent()
-                    : guildHours(System.currentTimeMillis()) && guildPetMatches(true))
+                    : guildHours(System.currentTimeMillis()) && guildPetMatchesAtDeath())
                 && v3Phase.getInt(null) == pinnedEscort.phase
                 && sameEscortContext(pinnedEscort, s.tradeV3Phase);
         } catch (IllegalAccessException unavailable) {

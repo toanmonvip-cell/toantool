@@ -77,3 +77,12 @@ Bản TOAN_GuildV3_Revive_TEST.zip có SHA-256 `d49d6600a7fd57dfe495e988ce8ae10a
 - Khi sống lại, chỉ tiếp tục khi tìm thấy đúng voi. Nếu Client dựng lại đối tượng, phải khớp ID, lớp, nhãn, tên chủ và nhân vật, đối tượng cũ đã rời bản đồ. Nếu không xác minh được, dừng chờ và kiểm tra thủ công.
 - Khi bật theo dõi, DEATH_ESCORT_PINNED ghi nhận đã giữ thông tin chuyến. DEATH_NO_RECENT_ESCORT báo thiếu bằng chứng. REVIVE_OK_CALLED chỉ chứng minh gọi OK. ALIVE_WAITING_FOR_ELEPHANT và ALIVE_ESCORT_RESTORED phân biệt chờ voi với đã xác nhận lại voi.
 - Chưa nghiệm thu bằng tài khoản game. Kiểm tra với một tab thử, đối chiếu chi phí và xác nhận chỉ có một OK cho mỗi lần chết. Không bấm đồng thời trong lúc chờ.
+
+## Quét lại thú khi dắt bang
+
+TOAN_GuildV3_Scan_TEST.zip · SHA-256 `7f04d583d550de648a71debd2b07a19a63a28a96c9eb93a73a0a4bd0913f5b25`
+
+- Thả voi, mua hàng và bán thủ công. Chỉ ghi nhớ chuyến sau khi nhận đúng voi, đúng chủ và thấy tín hiệu đầy hàng. Khi dắt, dùng hàm tìm thú của Xiang, yêu cầu đúng loại đã ghi nhận và một thú duy nhất khớp chủ. ID có thể đổi. Chưa có ID chuyến phía máy chủ để phân biệt một voi khác cùng loại, cùng chủ.
+- Sau ALIVE_SCAN_ESCORT, quét như khi chuyển map. Nếu mất dấu sau chuyển map, đợi ít nhất 2 giây rồi gọi hàm quay map của V3 về nơi đã thấy thú. Nếu mất dấu ngay trên cùng map, đợi thêm điều kiện 60 vòng quét. RETURN_FOR_ESCORT ghi nhận lệnh quay lại. OWNED_ESCORT_FOUND ghi nhận tìm được thú. Không mua thay thế.
+- Kết nối lại trong cùng phiên chạy cần áp dụng lại Buôn bang trong 5 phút kể từ lần thấy thú cuối, cùng nhân vật và hai chỉ số cấu hình của TradeSupport. Không lưu quyền chi ngọc. Nếu không khớp, dừng chờ. Tắt tuyến bang xóa dấu chuyến. Không hỗ trợ khôi phục sau khi đóng tab.
+- Đã kiểm tra biên dịch Java 8, nạp lớp ngoại tuyến, CRC 204 tệp. Chưa nghiệm thu Windows. Thử đổi map, chết rồi sống lại, kết nối lại và kiểm tra khi có nhiều thú cùng khu. Đối chiếu chủ, hàng và số lần trừ ngọc bằng tài khoản thử.

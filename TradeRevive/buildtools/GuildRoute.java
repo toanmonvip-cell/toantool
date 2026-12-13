@@ -19,7 +19,12 @@ public final class GuildRoute implements Opcodes {
         Label normal=new Label(), hold=new Label(), map=new Label(), npc=new Label(), flush=new Label();
         m.visitMethodInsn(INVOKESTATIC,"local/compat/TradeSupport","guildStep","()I",false);
         Label loaded=new Label(), travel=new Label(), waiting=new Label();
-        m.visitTableSwitchInsn(-1,5,hold,normal,hold,map,npc,loaded,travel,waiting);
+        Label recover=new Label();
+        m.visitTableSwitchInsn(-1,6,hold,normal,hold,map,npc,loaded,travel,waiting,recover);
+        mark(m,recover);
+        m.visitMethodInsn(INVOKESTATIC,"local/compat/BrandKeyStateSource","guildReturnMap","()I",false);
+        call(m,"IliIl1i11Ilii1li1II1iIl","(I)V");
+        m.visitJumpInsn(GOTO,flush);
         mark(m,waiting);
         m.visitInsn(RETURN);
         mark(m,loaded);
