@@ -173,9 +173,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private static volatile Selection watched;
     private static final String traceId = Integer.toHexString(System.identityHashCode(BrandKeyStateSource.class));
     private static void traceGuild(String category) {
+        if (guildFrame != null) writeEvent("TOAN-GuildWatch.log", category);
+    }
+    private static void writeEvent(String filename, String category) {
         try {
-            if (guildFrame == null) return;
-            java.nio.file.Path file = java.nio.file.Paths.get(System.getProperty("user.home"), "TOAN-GuildWatch.log");
+            java.nio.file.Path file = java.nio.file.Paths.get(System.getProperty("user.home"), filename);
             if (java.nio.file.Files.exists(file) && java.nio.file.Files.size(file) >= 1048576L) return;
             String line = System.currentTimeMillis() + " " + traceId + " " + category + "\r\n";
             java.nio.file.Files.write(file, line.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
@@ -663,6 +665,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
         Mode mode = configuredMode();
         if (seen == 15 && mode != null && mode != Mode.LEGACY) receipt = new Object();
+        if (seen != 0) writeEvent("TOAN-Revive.log", seen == 15 ? "FRAME_" + mode : "FRAME_PARTIAL");
     }
 
     static Mode configuredMode() {
@@ -944,11 +947,35 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
     }
 
+    private String lastEvent;
+    private Object announced;
+    private void reviveEvent(String code) {
+        if (code.equals(lastEvent)) return;
+        lastEvent = code;
+        writeEvent("TOAN-Revive.log", code);
+    }
+
+    // beforeTick returns before V3's normal scheduler heartbeat during a
+    // paid revive. Renew only the original, still active grant, never acquire.
+    private boolean maintainGrant() {
+        try {
+            if (livingLease == 0 || activeTradeLeaseId() != livingLease) return false;
+            Object held = V3_LEASE.get(null);
+            return held instanceof l1lli1lIliIiiiIliIilII
+                && ((l1lli1lIliIiiiIliIilII)held).IliIl1i11Ilii1li1II1iIl() == livingLease
+                && mod.lilIl1i1l1I1Iili.IIlIiIliiiillIi1lilii1lill1I((l1lli1lIliIiiiIliIilII)held)
+                && activeTradeLeaseId() == livingLease;
+        } catch (IllegalAccessException | RuntimeException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
     synchronized void reviveTick(State s) {
         if (confirmed || cancelled) return;
         if (!s.dead || !s.known || !s.enabled) { cancelled = true; return; }
         if (pinnedEscort == null && guildRoute) {
             if (!pinGuildDeath(s)) {
+                reviveEvent("NO_GUILD_ESCORT");
                 traceGuild("DEATH_NO_RECENT_ESCORT");
                 cancelled = true;
                 return;
@@ -957,29 +984,45 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             pinnedEscort = s.escortBeforeDeath;
             pinnedPet = observedPet;
         }
-        if (!stillCurrent(s)) { cancelled = true; return; }
+        if (pinnedEscort == null) { reviveEvent("NO_ESCORT"); cancelled = true; return; }
+        if (!stillCurrent(s)) { reviveEvent("CONTEXT_LOST"); cancelled = true; return; }
+        if (!maintainGrant()) { reviveEvent("GRANT_LOST"); cancelled = true; return; }
         try {
             if (!openingAttempted) {
                 // Never adopt a manual or pre-existing prompt.
-                if (!ToanGemDialogBinding.clearForNewDialog()) { cancelled = true; return; }
-                if (s.nowMs - firstDeathMs(s.nowMs) < GemReviveFlow.delayMillis(livingMode)
-                        || !ToanGemDialogBinding.hasReviveButton(player)) return;
+                long elapsed = s.nowMs - firstDeathMs(s.nowMs);
+                if (elapsed < GemReviveFlow.delayMillis(livingMode)) {
+                    reviveEvent("WAIT_" + livingMode);
+                    return;
+                }
+                if (!ToanGemDialogBinding.clearForNewDialog()) {
+                    reviveEvent("DIALOG_ALREADY_OPEN");
+                    cancelled = true;
+                    return;
+                }
+                if (!ToanGemDialogBinding.hasReviveButton(player)) {
+                    reviveEvent("NO_NATIVE_BUTTON");
+                    return;
+                }
                 openingAttempted = true;
                 openedMs = s.nowMs;
                 if (!stillCurrent(s) || !ToanGemDialogBinding.openRevive(player)) cancelled = true;
+                reviveEvent(cancelled ? "OPEN_SKIPPED" : "OPEN_CALLED");
                 return;
             }
-            if (s.nowMs - openedMs >= 15000) { cancelled = true; return; }
+            if (s.nowMs - openedMs >= 15000) { reviveEvent("DIALOG_TIMEOUT"); cancelled = true; return; }
             ToanGemDialogBinding.Selection dialog = ToanGemDialogBinding.inspect();
             if (dialog == null) {
-                if (!ToanGemDialogBinding.clearForNewDialog()) cancelled = true;
+                if (!ToanGemDialogBinding.clearForNewDialog()) { reviveEvent("DIALOG_MISMATCH"); cancelled = true; }
                 return;
             }
             if (!stillCurrent(s)) { cancelled = true; return; }
             confirmed = true;
             boolean sent = ToanGemDialogBinding.confirmIfSame(dialog, true);
+            reviveEvent(sent ? "OK_CALLED" : "OK_SKIPPED");
             if (pinnedGuildToken != null) traceGuild(sent ? "REVIVE_OK_CALLED" : "REVIVE_OK_SKIPPED");
         } catch (RuntimeException | LinkageError uncertain) {
+            reviveEvent("UI_ERROR");
             cancelled = true;
         }
     }
@@ -1049,6 +1092,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 || dead == hasHealth || (old && v3))
             return new State(owner, null, false, true, false, false, now, 0, -1);
         if (alive) {
+            if (!readWallet && wasDead && v3) reviveEvent("ALIVE");
             if (!readWallet && enabled) observePearls();
             sawAlive = true;
             clearReviveBinding();
@@ -1057,9 +1101,16 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 livingReceipt = observedReceipt;
                 livingMode = mode;
                 livingLease = leaseId;
+                if (!readWallet && announced != observedReceipt) {
+                    announced = observedReceipt;
+                    reviveEvent("ARMED_" + mode);
+                }
             }
         }
         if (dead && !wasDead && sawAlive) {
+            if (!readWallet && v3) reviveEvent("DEAD_" + mode + "_P" + phase
+                + (leaseId == 0 ? "_NO_GRANT" : livingReceipt != receipt || livingReceipt == null
+                    ? "_NOT_ARMED" : "_BOUND"));
             episode++;
             openingAttempted = confirmed = false;
             cancelled = pinnedEscort != null;

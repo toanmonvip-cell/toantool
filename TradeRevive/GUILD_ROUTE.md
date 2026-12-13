@@ -95,3 +95,9 @@ SHA-256 của TOAN_GuildV3_Arrival_TEST.zip trước mã hóa `656142aae187bce63
 - Theo dõi hai điểm ghi thông báo nhận chuỗi, kể cả khi tắt ghi log. Trong 10 giây sau thao tác mua, ghi nhận tín hiệu đầy mới, kể cả khi nội dung lặp. Phản hồi từ chối hoặc hết hàng chặn chuyển pha cho lượt mua đó. Liên hệ theo thời gian và trạng thái, chưa có mã giao dịch từ máy chủ.
 - HANDOFF_4653_TO_V3 đánh dấu bắt đầu dắt. Tại map 8 dùng TradeEscort.saleX/Y và hàm di chuyển V3, chờ voi tối đa hai giây rồi quay đón nếu thấy voi ở xa. AT_SALE_WITH_ESCORT chỉ cho biết nhân vật trong khoảng 15 đơn vị tới điểm bán và thú trong khoảng 60 đơn vị tới nhân vật. Cần xác minh tọa độ với NPC bang trên Windows.
 - Dừng tại điểm bán. Sau khi tự bán thành công, tắt tuyến và áp dụng rồi bật lại và áp dụng để bắt đầu chuyến khác. Không tự xác định bán thành công khi thú biến mất. Không có giao dịch thử trên máy chủ. Không đổi hồi sinh hoặc các cấu hình Xiang cũ.
+
+## GemLink TEST
+
+Manager dùng CboHoiSinhBuon → Method4854 → TradeReviveOptions.Save → Method584 → Method336. Cấu hình lưu theo dòng có thể khác cấu hình thực gửi đến Java. Chỉ phiên TCP duy nhất được xác nhận bằng HasSingleTradeBinding mới nhận trực tiếp lựa chọn Ngọc. Cấu hình mặc định và khởi động chờ dùng LEGACY. Sau đăng nhập, áp dụng lại khi còn sống và đang Đi Buôn.
+
+TOAN-Revive.log trong user.home ghi thời gian, mã bộ nạp lớp và sự kiện. FRAME_GEM_10 là cấu hình nhận được, ARMED_GEM_10 là đã thấy nhân vật sống trong phiên V3 với lựa chọn hợp lệ. WAIT_GEM_10 tính từ khi phát hiện chết. Chỉ duy trì quyền đang có bằng hàm gốc của V3. Hộp thoại khác còn mở khi hết thời gian chờ sẽ chặn thao tác. OPEN_CALLED và OK_CALLED chỉ phản ánh lệnh giao diện. ALIVE chỉ phản ánh đã sống, chưa xác nhận giao dịch. Chưa nghiệm thu trong game.
