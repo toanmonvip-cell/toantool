@@ -1,6 +1,6 @@
 --- a/local/compat/TradeSupport.java
 +++ b/local/compat/TradeSupport.java
-@@ -176,2 +176,81 @@
+@@ -176,2 +176,87 @@
 +    // Shared by Farm and V3 only in the same client class loader.
 +    public static synchronized boolean holdItemRevive() {
 +        try {
@@ -39,10 +39,16 @@
 +            gemMode = null;
 +            return;
 +        }
++        if (!gemSource.holdItemRevive()) {
++            // Never start or restart a countdown from a selection made while dead.
++            gemDeath = s.deathId;
++            gemMode = null;
++            return;
++        }
 +        GemReviveFlow.Mode requested = BrandKeyStateSource.configuredMode();
 +        if (gemDeath != s.deathId) {
 +            gemDeath = s.deathId;
-+            gemStart = s.nowMs;
++            gemStart = gemSource.firstDeathMs(s.nowMs);
 +            gemLease = s.tradeV3LeaseId;
 +            gemMode = requested;
 +            gemReady = gemDialogSeen = gemButtonSeen = gemClosed = false;

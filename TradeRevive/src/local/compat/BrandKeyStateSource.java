@@ -120,8 +120,45 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
     }
 
-    // New optional field for the Windows producer. Never infer consent from
-    // cfg_revive, db_hs, or db_hs_sec. The codec merges scoped updates.
+    // Each class loader receives its own marker. No player or frame is retained.
+    private static volatile Object receipt;
+    private final Object atBind = receipt;
+    private Object livingReceipt;
+
+    // Called under the native codec lock. No session or UI locks here.
+    public static void onConfigFrame(String raw, boolean merged) {
+        if (raw == null) return;
+        boolean full = raw.startsWith("MODS|");
+        boolean scoped = raw.startsWith("MODS_SCOPED|");
+        if (raw.startsWith("MODS_BOOT|")) { receipt = null; return; }
+        if (!full && !scoped) return;
+        boolean trade = full || raw.startsWith("MODS_SCOPED|buon|")
+            || raw.startsWith("MODS_SCOPED|autobuon|");
+        if (!full && !raw.contains("cfg_trade_") && !raw.contains("db_hs")
+                && !raw.contains("cfg_master_auto") && !raw.contains("db_on")) return;
+        receipt = null;
+        if (!merged || !trade || !LoginCodec.automationEnabled()) return;
+        int start = full ? 5 : raw.indexOf('|', 12) + 1;
+        if (start <= 0) return;
+        int seen = 0;
+        for (String part : raw.substring(start).split(";")) {
+            int eq = part.indexOf('=');
+            if (eq < 1) continue;
+            int bit;
+            switch (part.substring(0, eq).trim()) {
+                case "cfg_trade_gem_revive": bit = 1; break;
+                case "cfg_trade_village": bit = 2; break;
+                case "db_hs": bit = 4; break;
+                case "db_hs_sec": bit = 8; break;
+                default: continue;
+            }
+            if ((seen & bit) != 0) return;
+            seen |= bit;
+        }
+        Mode mode = configuredMode();
+        if (seen == 15 && mode != null && mode != Mode.LEGACY) receipt = new Object();
+    }
+
     static Mode configuredMode() {
         synchronized (LoginCodec.class) {
             try {
@@ -196,7 +233,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     // hold a newer login's settings when an old logout callback arrives.
     @Override public synchronized void close() {
         invalid = true;
-        holdingItems = false;
+        clearReviveBinding();
         sawAlive = wasDead = false;
         lastLivingEscort = waitingForEscort = null;
         lastEscortLeaseId = 0;
@@ -207,33 +244,53 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     // Called on the same client thread before the shared item handler.
     // Require a living observation on this binding and the current V3 grant.
     synchronized boolean holdItemRevive() {
-        if (invalid || Thread.currentThread() != thread || !sawAlive || !sameSession()
-                || player.IlIIl1I1IIIililIil1iiI != 4 || player.ilIII1111l1i1liIil11 > 0
-                || !ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I || !LoginCodec.automationEnabled())
+        if (invalid || Thread.currentThread() != thread || !sawAlive || !sameSession())
             return false;
+        if (player.IlIIl1I1IIIililIil1iiI != 4 || player.ilIII1111l1i1liIil11 > 0)
+            return false;
+        if (livingMode == null || livingMode == Mode.LEGACY || livingLease == 0) return false;
         try {
-            if (legacyEnabled.getBoolean(null)) return false;
-            // A long wait can expire the V3 grant. Do not suppress a different owner.
-            if (holdingItems && ACTIVE_LEASE.get(null) != null
-                    && ACTIVE_LEASE.get(null) != V3_LEASE.get(null)) {
-                holdingItems = false;
+            Object active = ACTIVE_LEASE.get(null);
+            Object held = V3_LEASE.get(null);
+            // An expired grant can be removed during a slow response. Keep the
+            // item hold only while V3 retains the same token and no rival owns it.
+            if (!(held instanceof l1lli1lIliIiiiIliIilII)
+                    || ((l1lli1lIliIiiiIliIilII) held).IliIl1i11Ilii1li1II1iIl() != livingLease
+                    || (active != null && active != held)
+                    || (!holdingItems && activeTradeLeaseId() != livingLease)
+                    || legacyEnabled.getBoolean(null)
+                    || !ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I
+                    || !LoginCodec.automationEnabled() || configuredMode() != livingMode
+                    || livingReceipt == null || livingReceipt != receipt) {
+                clearReviveBinding();
                 return false;
             }
-        } catch (IllegalAccessException unavailable) {
+        } catch (IllegalAccessException | RuntimeException unavailable) {
+            clearReviveBinding();
             return false;
         }
-        Mode mode = configuredMode();
-        if (mode == null || mode == Mode.LEGACY || mode != livingMode) {
-            holdingItems = false;
-            return false;
+        if (!holdingItems) {
+            // Farm can observe death before the first V3 tick.
+            deathStartMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            holdingItems = true;
         }
-        if (!holdingItems && activeTradeLeaseId() == 0) return false;
-        holdingItems = true;
         return true;
     }
 
     private boolean holdingItems;
     private Mode livingMode;
+    private long livingLease, deathStartMs;
+
+    private void clearReviveBinding() {
+        holdingItems = false;
+        livingMode = null;
+        livingReceipt = null;
+        livingLease = deathStartMs = 0;
+    }
+
+    synchronized long firstDeathMs(long observedMs) {
+        return holdingItems ? Math.min(deathStartMs, observedMs) : observedMs;
+    }
 
     synchronized boolean hasReviveButton() {
         return !invalid && Thread.currentThread() == thread && sameSession()
@@ -268,8 +325,10 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         FarmRevive farm = farmRevive();
         long farmDelay = LoginCodec.reviveDelayMillis();
         Mode mode;
+        Object observedReceipt;
         boolean enabled;
         synchronized (LoginCodec.class) {
+            observedReceipt = receipt;
             mode = configuredMode();
             enabled = owner != Owner.NONE && LoginCodec.automationEnabled();
         }
@@ -304,8 +363,13 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             return new State(owner, null, false, true, false, false, now, 0, -1);
         if (alive) {
             sawAlive = true;
-            holdingItems = false;
-            livingMode = enabled && owner == Owner.TRADE_V3 ? mode : null;
+            clearReviveBinding();
+            if (enabled && owner == Owner.TRADE_V3 && observedReceipt != null
+                    && observedReceipt != atBind && observedReceipt == receipt) {
+                livingReceipt = observedReceipt;
+                livingMode = mode;
+                livingLease = leaseId;
+            }
         }
         if (dead && !wasDead && sawAlive) {
             episode++;
