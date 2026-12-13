@@ -158,3 +158,11 @@ ConfigReceipt.java dùng ASM 9.7.1 ở bước dựng với Java 17. Đầu vào
 Bộ đọc cần thấy dấu mới sau bind và một lần quan sát sống với V3 đang giữ quyền. Vì vậy hãy áp dụng sau khi đã đăng nhập và V3 hoạt động. Dấu này chỉ dùng điều phối vật phẩm. Không chứng minh người dùng vừa bấm Áp dụng, vì AppManager có thể gửi lại cả cấu hình. Nếu thiếu điều kiện, nhánh cũ có thể xử lý. Khi bắt đầu giữ vật phẩm ở Farm, bộ đọc lưu đồng hồ đơn điệu ngay lúc đó. V3 lấy mốc sớm hơn giữa lần giữ này và lúc nó quan sát chết. Đổi lựa chọn khi đang chết không đặt lại thời gian chờ. Chưa gọi Hồi sinh hay OK.
 
 Đã nạp qua Launcher.jar gốc với hai bộ nạp, kiểm tra tám bản ghi áp dụng và khởi động. Đã dùng lại các khóa từ cửa sổ phục hồi qua buon và autobuon cho cả ba mức. Bản đầy đủ nhận dấu, bản chỉ có thời gian hoặc lặp khóa thời gian mất dấu. Chưa thử khi chết trong game, chưa kiểm chứng thời gian phản hồi hoặc hành trình trên Windows. SHA-256 của Runtime.dat dựng nội bộ là 52bf0194eef461fab079536363778a179628b0a87e8479f04f5f2f84e69115dc. Gói thử cũ vẫn giữ nguyên.
+
+### GemAuto TEST riêng cho V3
+
+Bản thử bật thao tác có thể chi 2 ngọc thật mỗi lần chết, không giới hạn tổng số lần. Áp dụng lại cấu hình Ngọc khi đã đăng nhập và còn sống. Khi V3 đang dắt thú hoặc bán hàng, TradeSupport.beforeTick gọi reviveTick. Thời gian chờ tính từ lúc Farm hoặc V3 ghi nhận chết. Tool gọi nút gốc một lần rồi chỉ chọn OK trên hộp thoại 2 ngọc khớp trong vòng 15 giây. Không đọc ví. Không thao tác tay đồng thời vì Client không cung cấp mã giao dịch để phân biệt hai hộp thoại giống nhau.
+
+Sau khi sống lại, chỉ trả quyền cho V3 trong phiên đang theo dõi khi còn đúng đối tượng thú, bản đồ, khu và giai đoạn. Nếu game tạo lại đối tượng, có thể phải dừng Auto và kiểm tra thủ công. Tắt tự mua thú trong lúc thử. Chưa xác minh mã chuyến phía máy chủ, Windows hay giao dịch thật.
+
+Đã kiểm tra nạp lớp Java 8, ba mức thời gian và CRC 204 tệp. SHA-256 của TOAN_GemAuto_TEST.zip là bfb41dabfb1f4813b2e38a4825d0c7108b00110621565672b89441493fccc5a3.

@@ -4,7 +4,7 @@ import java.lang.reflect.Field;
 import java.text.Normalizer;
 import java.util.Locale;
 
-/** Candidate bound to real V7.20 UI classes, not installed in Runtime.dat.
+/** Native V7.20 UI binding for the private test runtime.
  * Call only on the original serialized game UI tick. No network command construction.
  * Caller must independently verify trade mode, death identity and exclusive revive ownership.
  */
@@ -32,6 +32,14 @@ public final class ToanGemDialogBinding {
 
     public static boolean hasReviveButton(i1i11I1iil1lIl player) {
         return reviveButton(player) != null;
+    }
+
+    /** Caller must latch the attempt before entering the native UI. */
+    public static boolean openRevive(i1i11I1iil1lIl player) {
+        I1IlllilIIiIIII1l1i11i1 button = reviveButton(player);
+        if (button == null || button != reviveButton(player)) return false;
+        button.IIlIiIliiiillIi1lilii1lill1I();
+        return true;
     }
 
     public static final class Selection {

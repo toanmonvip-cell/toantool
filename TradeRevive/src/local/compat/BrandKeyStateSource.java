@@ -8,6 +8,7 @@ import IIlIiIliiiillIi1lilii1lill1I.lilIl1i1l1I1Iili;
 import IIlIiIliiiillIi1lilii1lill1I.l1l11llilI1lllIi11;
 import IIlIiIliiiillIi1lilii1lill1I.llI1iiIIill1l111iIiI;
 import java.lang.reflect.Field;
+import IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import local.compat.GemReviveFlow.Mode;
@@ -211,6 +212,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                     || zone != lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I
                     || entities != i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I
                     || cachedPetId.getInt(null) != id || replacing.getBoolean(null)) return null;
+            observedPet = pet;
             return new Escort(id, mapId, zone, phase, now);
         } catch (IllegalAccessException | RuntimeException unavailable) {
             return null;
@@ -292,9 +294,87 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         return holdingItems ? Math.min(deathStartMs, observedMs) : observedMs;
     }
 
-    synchronized boolean hasReviveButton() {
-        return !invalid && Thread.currentThread() == thread && sameSession()
-            && IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding.hasReviveButton(player);
+    private boolean openingAttempted, confirmed, cancelled;
+    private long openedMs;
+    private Escort pinnedEscort;
+    private l1l11llilI1lllIi11 observedPet, pinnedPet;
+
+    // The original tracker can be cleared on death. Only accept the same
+    // object still present in this map, never a replacement with a reused ID.
+    private boolean originalPetPresent() {
+        try {
+            llI1iiIIill1l111iIiI entities = i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+            if (entities == null || pinnedPet == null || pinnedEscort == null) return false;
+            int index = entities.llil11il1iII1lI(pinnedPet);
+            return index >= 0 && entities.IIlIiIliiiillIi1lilii1lill1I(index) == pinnedPet
+                && pinnedPet.IiIll1ii1lIll1i == pinnedEscort.entityId
+                && !pinnedPet.iIlii1I1Ili1iIIllIiI1IiIliI
+                && pinnedPet.IlIIl1I1IIIililIil1iiI != 4 && pinnedPet.ilIII1111l1i1liIil11 > 0
+                && sameEscortContext(pinnedEscort, v3Phase.getInt(null))
+                && entities == i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+        } catch (IllegalAccessException | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    synchronized boolean waitingForEscort(State s) {
+        if (pinnedEscort == null) return false;
+        if (!sameSession() || !LoginCodec.automationEnabled() || configuredMode() == Mode.LEGACY
+                || !ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I) {
+            pinnedEscort = null;
+            return false;
+        }
+        if (!s.known || s.dead || player.ilIII1111l1i1liIil11 <= 0
+                || player.IlIIl1I1IIIililIil1iiI == 4 || !originalPetPresent()
+                || (s.escort != null && observedPet != pinnedPet)) return true;
+        pinnedPet = null;
+        pinnedEscort = null;
+        return false;
+    }
+
+    private boolean stillCurrent(State s) {
+        try {
+            return !cancelled && s.known && s.dead && s.deathId == episode && episode > 0
+                && wasDead && holdItemRevive() && livingLease == s.tradeV3LeaseId
+                && activeTradeLeaseId() == livingLease && originalPetPresent()
+                && v3Phase.getInt(null) == pinnedEscort.phase
+                && sameEscortContext(pinnedEscort, s.tradeV3Phase);
+        } catch (IllegalAccessException unavailable) {
+            return false;
+        }
+    }
+
+    synchronized void reviveTick(State s) {
+        if (confirmed || cancelled) return;
+        if (!s.dead || !s.known || !s.enabled) { cancelled = true; return; }
+        if (pinnedEscort == null) {
+            pinnedEscort = s.escortBeforeDeath;
+            pinnedPet = observedPet;
+        }
+        if (!stillCurrent(s)) { cancelled = true; return; }
+        try {
+            if (!openingAttempted) {
+                // Never adopt a manual or pre-existing prompt.
+                if (!ToanGemDialogBinding.clearForNewDialog()) { cancelled = true; return; }
+                if (s.nowMs - firstDeathMs(s.nowMs) < GemReviveFlow.delayMillis(livingMode)
+                        || !ToanGemDialogBinding.hasReviveButton(player)) return;
+                openingAttempted = true;
+                openedMs = s.nowMs;
+                if (!stillCurrent(s) || !ToanGemDialogBinding.openRevive(player)) cancelled = true;
+                return;
+            }
+            if (s.nowMs - openedMs >= 15000) { cancelled = true; return; }
+            ToanGemDialogBinding.Selection dialog = ToanGemDialogBinding.inspect();
+            if (dialog == null) {
+                if (!ToanGemDialogBinding.clearForNewDialog()) cancelled = true;
+                return;
+            }
+            if (!stillCurrent(s)) { cancelled = true; return; }
+            confirmed = true;
+            ToanGemDialogBinding.confirmIfSame(dialog, true);
+        } catch (RuntimeException | LinkageError uncertain) {
+            cancelled = true;
+        }
     }
 
     synchronized State currentWithoutWallet() { return sample(false); }
@@ -373,6 +453,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
         if (dead && !wasDead && sawAlive) {
             episode++;
+            openingAttempted = confirmed = false;
+            cancelled = pinnedEscort != null;
             before = previous;
         }
         // beforeTravel clears its tracker on death. The first living frame

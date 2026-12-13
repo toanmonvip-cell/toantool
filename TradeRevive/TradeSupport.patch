@@ -1,6 +1,6 @@
 --- a/local/compat/TradeSupport.java
 +++ b/local/compat/TradeSupport.java
-@@ -176,2 +176,87 @@
+@@ -176,2 +176,39 @@
 +    // Shared by Farm and V3 only in the same client class loader.
 +    public static synchronized boolean holdItemRevive() {
 +        try {
@@ -11,80 +11,32 @@
 +    }
 +
 +    private static BrandKeyStateSource gemSource;
-+    private static long gemDeath, gemStart, gemLease;
-+    private static GemReviveFlow.Mode gemMode;
-+    private static boolean gemReady, gemDialogSeen, gemButtonSeen, gemClosed;
-+
 +    private static void resetGemObservation() {
 +        if (gemSource != null) gemSource.close();
 +        gemSource = null;
-+        gemDeath = 0;
-+        gemMode = null;
 +    }
 +
-+    private static void observeGemRevive() throws NoSuchFieldException {
++    private static boolean observeGemRevive() throws NoSuchFieldException {
 +        if (gemSource == null) gemSource = BrandKeyStateSource.bind();
-+        if (gemSource == null) return;
++        if (gemSource == null) return false;
 +        TradeGemHooks.State s = gemSource.currentWithoutWallet();
 +        if (s == null || !s.connected) {
 +            resetGemObservation();
-+            return;
++            return false;
 +        }
-+        if (!s.known || !s.enabled || s.owner != TradeGemHooks.Owner.TRADE_V3
-+                || s.tradeV3LeaseId == 0 || !s.dead || s.deathId <= 0) {
-+            if (gemDeath != 0 && gemMode != null && s.known && !s.dead)
-+                System.out.println("[TOAN-GEM] ALIVE, trip unverified");
-+            if (s.known && !s.dead) gemDeath = 0;
-+            else if (s.dead && s.deathId > 0) gemDeath = s.deathId;
-+            gemMode = null;
-+            return;
++        if (gemSource.holdItemRevive()) {
++            gemSource.reviveTick(s);
++            return true;
 +        }
-+        if (!gemSource.holdItemRevive()) {
-+            // Never start or restart a countdown from a selection made while dead.
-+            gemDeath = s.deathId;
-+            gemMode = null;
-+            return;
-+        }
-+        GemReviveFlow.Mode requested = BrandKeyStateSource.configuredMode();
-+        if (gemDeath != s.deathId) {
-+            gemDeath = s.deathId;
-+            gemStart = gemSource.firstDeathMs(s.nowMs);
-+            gemLease = s.tradeV3LeaseId;
-+            gemMode = requested;
-+            gemReady = gemDialogSeen = gemButtonSeen = gemClosed = false;
-+            System.out.println("[TOAN-GEM] DEAD mode=" + requested + " farm=" + s.farmRevive);
-+        }
-+        if (gemLease != s.tradeV3LeaseId || gemMode != requested) gemMode = null;
-+        long elapsed = s.nowMs - gemStart;
-+        if (gemMode == null || gemMode == GemReviveFlow.Mode.LEGACY) return;
-+        if (!gemReady && elapsed >= GemReviveFlow.delayMillis(gemMode)) {
-+            gemReady = true;
-+            System.out.println("[TOAN-GEM] DELAY elapsedMs=" + elapsed);
-+        }
-+        if (gemClosed) return;
-+        if (gemDialogSeen) {
-+            if (IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding.clearForNewDialog()) {
-+                gemClosed = true;
-+                System.out.println("[TOAN-GEM] CLOSED result unknown, no retry");
-+            }
-+            return;
-+        }
-+        if (!gemButtonSeen && gemSource.hasReviveButton()) {
-+            gemButtonSeen = true;
-+            System.out.println("[TOAN-GEM] NATIVE_BUTTON elapsedMs=" + elapsed);
-+        }
-+        if (IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding.inspect() != null) {
-+            gemDialogSeen = true;
-+            System.out.println("[TOAN-GEM] DIALOG elapsedMs=" + elapsed
-+                + " buttonSeen=" + gemButtonSeen + " delayReached=" + gemReady);
-+        }
++        return gemSource.waitingForEscort(s);
 +    }
 +
      public static synchronized boolean beforeTick() {
 +        try {
-+            observeGemRevive();
-+            if (holdItemRevive()) return true;
++            if (observeGemRevive()) return true;
 +        } catch (Exception | LinkageError unavailable) {
++            boolean bound = gemSource != null;
 +            resetGemObservation();
++            if (bound) return true;
 +        }
          try {
