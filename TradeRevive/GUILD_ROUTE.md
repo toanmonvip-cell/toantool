@@ -107,3 +107,9 @@ TOAN-Revive.log trong user.home ghi thời gian, mã bộ nạp lớp và sự k
 SHA-256 ZIP trước mã hóa `0ce827c38b28164f7c47af6f0751fcb7dacdafa1fc2993d61848fe6b12090551`.
 
 ModAutoTradeV3 kiểm tra v3GemSelected trước nhánh appjava_buon.hoi_sinh. Farm cũng bỏ qua vật phẩm khi V3 đang giữ quyền, tự động hóa bật, nhân vật đã chết và cấu hình Java hợp lệ là Ngọc. Việc này không cấp quyền tiêu ngọc. Chỉ reviveTick của phiên đang dắt thú mới có thể xác nhận. Không thêm nơi gọi OK cho ModAutoTrade cũ. Nếu Java nhận LEGACY, hành vi cũ vẫn chạy. Áp dụng khi còn sống sau đăng nhập. Kiểm tra FRAME_GEM_10 và ARMED_GEM_10 cùng mã trong TOAN-Revive.log. Chưa xác minh trong game.
+
+## Smooth8 TEST
+
+Bản thử Buôn thường V3, SHA-256 ZIP trước mã hóa `d8823c1e6bc7d78213be222de73122ae9f36001d25b537557cbcfe3209eec78c`.
+
+Dùng buildtools/SmoothSale.java với ASM để xử lý TradeEscort.class gốc trước khi đóng core.jar. Chỉ bỏ stopWalking và chờ 400 ms khi vừa đến điểm trung gian trên map 8, stage 1, chưa chờ và còn cách đích hơn 48 đơn vị. Giữ khoảng phát lệnh 750 ms, giới hạn đường ngắn, kiểm tra choáng, đón thú và điều kiện bán. Không điều chỉnh tốc độ nhân vật. Chưa đo độ mượt hoặc nghiệm thu bán trong game.
