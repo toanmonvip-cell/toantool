@@ -72,7 +72,7 @@ public final class GuildRoute implements Opcodes {
             throw new IllegalArgumentException("Unknown V3 version");
         ClassReader r=new ClassReader(bytes);
         ClassWriter w=new ClassWriter(r,ClassWriter.COMPUTE_MAXS);
-        int[] edits={0,0};
+        int[] edits={0,0,0,0};
         r.accept(new ClassVisitor(ASM9,w) {
             public MethodVisitor visitMethod(int a,String n,String d,String s,String[] e) {
                 MethodVisitor out=super.visitMethod(a,n,d,s,e);
@@ -92,7 +92,25 @@ public final class GuildRoute implements Opcodes {
                 }
                 if (!n.equals("l1iIiilIIII1I1llilI11Ili") || !d.equals("()V")) return out;
                 return new MethodVisitor(ASM9,out) {
-                    public void visitMethodInsn(int op,String owner,String name,String desc,boolean itf) {
+                    @Override public void visitFieldInsn(int op,String owner,String name,String desc) {
+                        super.visitFieldInsn(op,owner,name,desc);
+                        // V3 tests !farmRevive before its own item timer and dispatch.
+                        // Extend only that predicate. Keep the death and travel cleanup.
+                        if (op==GETSTATIC && "mod/ModAutoFarm".equals(owner)
+                                && "i1l1IIll111IIi1iI111lil1i1".equals(name) && "Z".equals(desc)) {
+                            mv.visitMethodInsn(INVOKESTATIC,"local/compat/BrandKeyStateSource",
+                                "v3GemSelected","()Z",false);
+                            mv.visitInsn(IOR);
+                            edits[2]++;
+                        }
+                    }
+                    @Override public void visitMethodInsn(int op,String owner,String name,String desc,boolean itf) {
+                        if (op==INVOKESTATIC && "mod/IlII11l1IIi1iI".equals(owner)
+                                && "IIlIiIliiiillIi1lilii1lill1I".equals(name)
+                                && "(Ljava/lang/String;I[I)Z".equals(desc)) {
+                            if (edits[2]!=1) throw new IllegalStateException("Missing V3 item gate");
+                            edits[3]++;
+                        }
                         super.visitMethodInsn(op,owner,name,desc,itf);
                         // First reset is in the unavailable-action path. Only
                         // the second runs after V3 has acquired the scheduler.
@@ -102,7 +120,7 @@ public final class GuildRoute implements Opcodes {
                 };
             }
         },0);
-        if (edits[0]!=2 || edits[1]!=1) throw new IllegalStateException(java.util.Arrays.toString(edits));
+        if (edits[0]!=2 || edits[1]!=1 || edits[2]!=1 || edits[3]!=1) throw new IllegalStateException(java.util.Arrays.toString(edits));
         Files.write(Paths.get(args[1]),w.toByteArray());
     }
 }

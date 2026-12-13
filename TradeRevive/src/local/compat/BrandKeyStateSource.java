@@ -668,6 +668,21 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (seen != 0) writeEvent("TOAN-Revive.log", seen == 15 ? "FRAME_" + mode : "FRAME_PARTIAL");
     }
 
+    // This is only an item veto. It cannot grant permission to spend.
+    // A valid GEM setting may still be waiting for a fresh live binding.
+    public static boolean v3GemSelected() {
+        Mode selected = configuredMode();
+        return selected == Mode.GEM_1 || selected == Mode.GEM_5 || selected == Mode.GEM_10;
+    }
+
+    static boolean farmItemVeto() {
+        if (!ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I || activeTradeLeaseId() == 0
+                || !LoginCodec.automationEnabled()) return false;
+        i1i11I1iil1lIl actor = i1liIIii1IlIl1illlIIilIl.i1iiIi11IIilI1IiiIl11;
+        return actor != null && actor.IlIIl1I1IIIililIil1iiI == 4
+            && actor.ilIII1111l1i1liIil11 <= 0 && v3GemSelected();
+    }
+
     static Mode configuredMode() {
         synchronized (LoginCodec.class) {
             try {

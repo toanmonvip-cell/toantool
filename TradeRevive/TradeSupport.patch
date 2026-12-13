@@ -28,7 +28,7 @@
 +    // Shared by Farm and V3 only in the same client class loader.
 +    public static synchronized boolean holdItemRevive() {
 +        try {
-+            return gemSource != null && gemSource.holdItemRevive();
++            return (gemSource != null && gemSource.holdItemRevive()) || BrandKeyStateSource.farmItemVeto();
 +        } catch (RuntimeException | LinkageError unavailable) {
 +            return false;
 +        }

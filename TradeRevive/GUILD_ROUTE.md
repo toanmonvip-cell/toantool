@@ -101,3 +101,9 @@ SHA-256 của TOAN_GuildV3_Arrival_TEST.zip trước mã hóa `656142aae187bce63
 Manager dùng CboHoiSinhBuon → Method4854 → TradeReviveOptions.Save → Method584 → Method336. Cấu hình lưu theo dòng có thể khác cấu hình thực gửi đến Java. Chỉ phiên TCP duy nhất được xác nhận bằng HasSingleTradeBinding mới nhận trực tiếp lựa chọn Ngọc. Cấu hình mặc định và khởi động chờ dùng LEGACY. Sau đăng nhập, áp dụng lại khi còn sống và đang Đi Buôn.
 
 TOAN-Revive.log trong user.home ghi thời gian, mã bộ nạp lớp và sự kiện. FRAME_GEM_10 là cấu hình nhận được, ARMED_GEM_10 là đã thấy nhân vật sống trong phiên V3 với lựa chọn hợp lệ. WAIT_GEM_10 tính từ khi phát hiện chết. Chỉ duy trì quyền đang có bằng hàm gốc của V3. Hộp thoại khác còn mở khi hết thời gian chờ sẽ chặn thao tác. OPEN_CALLED và OK_CALLED chỉ phản ánh lệnh giao diện. ALIVE chỉ phản ánh đã sống, chưa xác nhận giao dịch. Chưa nghiệm thu trong game.
+
+## GemV3 TEST
+
+SHA-256 ZIP trước mã hóa `0ce827c38b28164f7c47af6f0751fcb7dacdafa1fc2993d61848fe6b12090551`.
+
+ModAutoTradeV3 kiểm tra v3GemSelected trước nhánh appjava_buon.hoi_sinh. Farm cũng bỏ qua vật phẩm khi V3 đang giữ quyền, tự động hóa bật, nhân vật đã chết và cấu hình Java hợp lệ là Ngọc. Việc này không cấp quyền tiêu ngọc. Chỉ reviveTick của phiên đang dắt thú mới có thể xác nhận. Không thêm nơi gọi OK cho ModAutoTrade cũ. Nếu Java nhận LEGACY, hành vi cũ vẫn chạy. Áp dụng khi còn sống sau đăng nhập. Kiểm tra FRAME_GEM_10 và ARMED_GEM_10 cùng mã trong TOAN-Revive.log. Chưa xác minh trong game.
