@@ -5,7 +5,7 @@ import java.util.Locale;
 
 /** Integration candidate for existing trade tick; no networking or game API assumptions. */
 public final class GemReviveFlow {
-    public enum Mode { LEGACY, GEM_1, GEM_5, GEM_10 }
+    public enum Mode { LEGACY, GEM_1, GEM_5, GEM_10, GEM_CUSTOM }
     public enum Action { LEGACY, HOLD, OPEN_REVIVE, CONFIRM_GEM, RESUME_LEGACY }
     static long delayMillis(Mode mode) {
         if (mode == Mode.GEM_1) return 1000L;
@@ -39,6 +39,11 @@ public final class GemReviveFlow {
             boolean resume = ownedDeath;
             phase = Phase.IDLE; ownedDeath = false;
             return resume ? Action.RESUME_LEGACY : Action.LEGACY;
+        }
+        // Only the bound V3 client knows the custom delay for this character.
+        if (mode == Mode.GEM_CUSTOM) {
+            if (ownedDeath) phase = Phase.BLOCKED;
+            return Action.HOLD;
         }
         if (!trading || mode == Mode.LEGACY || mode == null) {
             // Never fall back to an item/town request after a gem request during this death.

@@ -179,3 +179,14 @@ Trong %USERPROFILE%/TOAN-Revive.log, đối chiếu các dòng cùng mã tab. OK
 
 SHA-256 TOAN_GemRetry_TEST_AES.zip
 `1a44439c17dd26fa083d1662c398cbe8507b3926700b2c156254949002336603`
+
+### GemTime TEST trên GemRetry 13a73f2
+
+Trong Đi Buôn, mở Hồi sinh → Tùy chỉnh · Ngọc…, nhập số nguyên từ 1 đến 999 giây và chọn Chọn. Giá trị ban đầu là 7 giây. Hủy giữ lựa chọn trước. Áp dụng lại trên đúng dòng sau khi đăng nhập, khi nhân vật còn sống và V3 hoạt động. Mốc này chỉ quyết định lần mở đầu tiên từ khi phát hiện chết. Game quyết định lúc thực sự hồi sinh. Vẫn thử lại sau 5 giây nếu còn chết và HP bằng 0, có thể tốn thêm ngọc. Trong TOAN-Revive.log tìm ARMED_GEM_7, WAIT_GEM_7 và OPEN_CALLED khi chọn 7 giây.
+
+Bản vá WinForms/GemTime.patch áp dụng bằng git apply trong Project riêng của BossRun. Không thay đổi ba lựa chọn vật phẩm. Đặt db_hs=0 cho số giây tùy chỉnh ngoài bộ cũ, giữ db_hs=1 và 2 cho 5 và 10 giây. JAR kiểm tra db_hs_sec và cfg_trade_gem_revive=GEM_N khớp chính xác theo phiên, với cfg_trade_village=0. Khi chọn lại vật phẩm, chế độ phải về LEGACY. Không dùng thời gian vật phẩm của ModAutoTrade để tính thời gian Ngọc.
+
+Kiểm tra Mono với điều khiển WinForms thực, chọn và hủy hộp thoại, áp dụng, mở lại và chuyển về vật phẩm. Qua Launcher.jar đã nạp Runtime.dat, thử thời điểm trước hạn 1 ms và đúng hạn cho 1, 5, 7, 8, 10, 12 và 999 giây, kiểm tra các gói cấu hình thiếu, sai và hai bộ nạp lớp. Chưa nghiệm thu trên Windows với máy chủ game.
+
+SHA-256 TOAN_GemTime_TEST_AES.zip
+`a489cb3c20c294ef081e68a484bf2859ae1b75c9982124fc10248c16ffde16ca`

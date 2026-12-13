@@ -671,8 +671,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     // This is only an item veto. It cannot grant permission to spend.
     // A valid GEM setting may still be waiting for a fresh live binding.
     public static boolean v3GemSelected() {
-        Mode selected = configuredMode();
-        return selected == Mode.GEM_1 || selected == Mode.GEM_5 || selected == Mode.GEM_10;
+        return configuredGemSeconds() > 0;
     }
 
     static boolean farmItemVeto() {
@@ -684,21 +683,42 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     }
 
     static Mode configuredMode() {
+        return modeForSeconds(configuredGemSeconds());
+    }
+
+    private static Mode modeForSeconds(int seconds) {
+        if (seconds < 0) return null;
+        if (seconds == 0) return Mode.LEGACY;
+        if (seconds == 1) return Mode.GEM_1;
+        if (seconds == 5) return Mode.GEM_5;
+        if (seconds == 10) return Mode.GEM_10;
+        return Mode.GEM_CUSTOM;
+    }
+
+    // A plain db_hs_sec value is also used by item revival. Require explicit
+    // consent for exactly that duration and the corresponding native slot.
+    private static int configuredGemSeconds() {
         synchronized (LoginCodec.class) {
             try {
                 Field field = LoginCodec.class.getDeclaredField("current");
                 field.setAccessible(true);
                 Map<?, ?> fields = (Map<?, ?>) field.get(null);
-                if (!"0".equals(fields.get("cfg_trade_village"))) return Mode.LEGACY;
-                Object value = fields.get("cfg_trade_gem_revive");
-                Object delay = fields.get("db_hs_sec");
-                Object slot = fields.get("db_hs");
-                if ("GEM_1".equals(value) && "1".equals(delay) && "0".equals(slot)) return Mode.GEM_1;
-                if ("GEM_5".equals(value) && "5".equals(delay) && "1".equals(slot)) return Mode.GEM_5;
-                if ("GEM_10".equals(value) && "10".equals(delay) && "2".equals(slot)) return Mode.GEM_10;
-                return Mode.LEGACY;
+                if (!"0".equals(fields.get("cfg_trade_village"))) return 0;
+                Object raw = fields.get("db_hs_sec");
+                if (!(raw instanceof String)) return 0;
+                String delay = (String)raw;
+                if (delay.isEmpty() || delay.length() > 3 || delay.charAt(0) == '0') return 0;
+                int seconds = 0;
+                for (int i = 0; i < delay.length(); ++i) {
+                    int digit = delay.charAt(i) - '0';
+                    if (digit < 0 || digit > 9) return 0;
+                    seconds = seconds * 10 + digit;
+                }
+                String slot = seconds == 5 ? "1" : seconds == 10 ? "2" : "0";
+                return slot.equals(fields.get("db_hs"))
+                    && ("GEM_" + delay).equals(fields.get("cfg_trade_gem_revive")) ? seconds : 0;
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
-                return null;
+                return -1;
             }
         }
     }
@@ -776,7 +796,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             return false;
         if (player.IlIIl1I1IIIililIil1iiI != 4 || player.ilIII1111l1i1liIil11 > 0)
             return false;
-        if (livingMode == null || livingMode == Mode.LEGACY || livingLease == 0) return false;
+        if (livingSeconds <= 0 || livingLease == 0) return false;
         try {
             Object active = ACTIVE_LEASE.get(null);
             Object held = V3_LEASE.get(null);
@@ -788,7 +808,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                     || (!holdingItems && activeTradeLeaseId() != livingLease)
                     || legacyEnabled.getBoolean(null)
                     || !ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I
-                    || !LoginCodec.automationEnabled() || configuredMode() != livingMode
+                    || !LoginCodec.automationEnabled() || configuredGemSeconds() != livingSeconds
                     || livingReceipt == null || livingReceipt != receipt) {
                 clearReviveBinding();
                 return false;
@@ -806,12 +826,12 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     }
 
     private boolean holdingItems;
-    private Mode livingMode;
+    private int livingSeconds;
     private long livingLease, deathStartMs;
 
     private void clearReviveBinding() {
         holdingItems = false;
-        livingMode = null;
+        livingSeconds = 0;
         livingReceipt = null;
         livingLease = deathStartMs = 0;
     }
@@ -905,6 +925,10 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private static final long REVIVE_RETRY_MS = 5000L;
     private boolean openingAttempted, awaitingLife, cancelled;
     private long openedMs, retryAtMs;
+
+    private boolean firstAttemptDue(long nowMs) {
+        return livingSeconds > 0 && nowMs - firstDeathMs(nowMs) >= livingSeconds * 1000L;
+    }
 
     private boolean retryDue(long nowMs) {
         // A lost opening request can also leave the native button visible.
@@ -1025,9 +1049,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             }
             if (!openingAttempted) {
                 // Never adopt a manual or pre-existing prompt.
-                long elapsed = s.nowMs - firstDeathMs(s.nowMs);
-                if (elapsed < GemReviveFlow.delayMillis(livingMode)) {
-                    reviveEvent("WAIT_" + livingMode);
+                if (!firstAttemptDue(s.nowMs)) {
+                    reviveEvent("WAIT_GEM_" + livingSeconds);
                     return;
                 }
                 if (!ToanGemDialogBinding.clearForNewDialog()) {
@@ -1099,11 +1122,13 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         FarmRevive farm = farmRevive();
         long farmDelay = LoginCodec.reviveDelayMillis();
         Mode mode;
+        int seconds;
         Object observedReceipt;
         boolean enabled;
         synchronized (LoginCodec.class) {
             observedReceipt = receipt;
-            mode = configuredMode();
+            seconds = configuredGemSeconds();
+            mode = modeForSeconds(seconds);
             enabled = owner != Owner.NONE && LoginCodec.automationEnabled();
         }
         long displayed = readWallet ? player.I1lIl1l11lilIll111I11IIiIi : -1L;
@@ -1144,11 +1169,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             if (enabled && owner == Owner.TRADE_V3 && observedReceipt != null
                     && observedReceipt != atBind && observedReceipt == receipt) {
                 livingReceipt = observedReceipt;
-                livingMode = mode;
+                livingSeconds = seconds;
                 livingLease = leaseId;
                 if (!readWallet && announced != observedReceipt) {
                     announced = observedReceipt;
-                    reviveEvent("ARMED_" + mode);
+                    reviveEvent("ARMED_GEM_" + seconds);
                 }
             }
         }

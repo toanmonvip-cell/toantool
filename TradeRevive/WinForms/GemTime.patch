@@ -1,0 +1,92 @@
+--- a/Runtime/TradeReviveOptions.cs
++++ b/Runtime/TradeReviveOptions.cs
+@@ -62,2 +62,67 @@
+         box.Items.AddRange(Extra);
++        box.Items.Add("Tùy chỉnh · Ngọc…");
++        box.DropDownWidth = Math.Max(180, box.Width);
++        int previous = box.SelectedIndex;
++        box.SelectedIndexChanged += delegate {
++            if (box.SelectedIndex != 7) {
++                previous = box.SelectedIndex;
++                return;
++            }
++            // Never save the editor command as a revive choice.
++            box.SelectedIndex = previous;
++            if (!box.IsHandleCreated) return;
++            box.BeginInvoke((Action)(() => {
++                if (!box.IsDisposed && box.Visible) EditSeconds(box);
++            }));
++        };
++    }
++
++    private static void EditSeconds(ComboBox box)
++    {
++        using (var dialog = new Form {
++            Text = "Hồi sinh bằng ngọc", FormBorderStyle = FormBorderStyle.FixedDialog,
++            StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false,
++            MinimizeBox = false, MaximizeBox = false, AutoSize = true,
++            AutoSizeMode = AutoSizeMode.GrowAndShrink, Font = box.Font, Padding = new Padding(10)
++        }) {
++            int old = CustomSeconds(box.Text);
++            var seconds = new NumericUpDown { Minimum = 1, Maximum = 999,
++                Value = old > 0 ? old : 7, Width = 90 };
++            var ok = new Button { Text = "Chọn", AutoSize = true, DialogResult = DialogResult.OK };
++            var cancel = new Button { Text = "Hủy", AutoSize = true, DialogResult = DialogResult.Cancel };
++            var panel = new FlowLayoutPanel { AutoSize = true, WrapContents = false,
++                FlowDirection = FlowDirection.TopDown, Location = new System.Drawing.Point(10,10) };
++            panel.Controls.Add(new Label { AutoSize = true, Text = "Chờ trước lần đầu (1–999 giây)" });
++            panel.Controls.Add(seconds);
++            panel.Controls.Add(new Label { AutoSize = true, Text = "Nếu vẫn chết, thử lại sau 5 giây." });
++            var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
++            buttons.Controls.AddRange(new Control[] { ok, cancel });
++            panel.Controls.Add(buttons);
++            dialog.Controls.Add(panel);
++            dialog.AcceptButton = ok;
++            dialog.CancelButton = cancel;
++            dialog.Shown += delegate { seconds.Focus(); seconds.Select(0, seconds.Text.Length); };
++            if (dialog.ShowDialog(box.FindForm()) == DialogResult.OK)
++                SelectGem(box, (int)seconds.Value);
++        }
++    }
++
++    private static int CustomSeconds(string label)
++    {
++        int seconds;
++        if (label == null || !int.TryParse(label.Split(' ')[0], out seconds)
++                || seconds < 1 || seconds > 999 || label != seconds + " giây · Ngọc") return 0;
++        return Array.IndexOf(Seconds, seconds.ToString()) < 0 ? seconds : 0;
++    }
++
++    private static void SelectGem(ComboBox box, int seconds)
++    {
++        string label = seconds + " giây · Ngọc";
++        int index = box.Items.IndexOf(label);
++        if (index < 0) {
++            for (int i = box.Items.Count - 1; i > 7; i--)
++                if (CustomSeconds(box.Items[i] as string) > 0) box.Items.RemoveAt(i);
++            index = box.Items.Add(label);
++        }
++        box.SelectedIndex = index;
+     }
+@@ -72,3 +137,13 @@
+         options[VillageKey] = index == 3 ? "1" : "0";
+-        if (index < 4 || index > 6) return; // keep custom legacy delays
++        if (index > 7) {
++            int custom = CustomSeconds(box.SelectedItem as string);
++            if (custom > 0) {
++                string value = custom.ToString(System.Globalization.CultureInfo.InvariantCulture);
++                options["db_hs"] = "0"; // native slot for non-preset delays
++                options["db_hs_sec"] = value;
++                options[ModeKey] = "GEM_" + value;
++            }
++            return;
++        }
++        if (index < 4 || index > 6) return;
+         int slot = index - 4;
+@@ -93,2 +168,6 @@
+         if (slot >= 0 && index == slot.ToString(System.Globalization.CultureInfo.InvariantCulture) && mode == "GEM_" + delay) box.SelectedIndex = 4 + slot;
++        else if (index == "0" && mode == "GEM_" + delay) {
++            int seconds = CustomSeconds(delay + " giây · Ngọc");
++            if (seconds > 0) SelectGem(box, seconds);
++        }
+     }
