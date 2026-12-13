@@ -1,6 +1,30 @@
 --- a/local/compat/TradeSupport.java
 +++ b/local/compat/TradeSupport.java
-@@ -176,2 +176,39 @@
+@@ -53,2 +53,19 @@
++    public static int guildMap() throws Exception { return TaskBridge.mapId(); }
++
++    public static synchronized int guildStep() {
++        if (!BrandKeyStateSource.guildSelected()) return -1;
++        if (gemSource == null) return 0;
++        int step = gemSource.guildDestination();
++        if (step != 4) return step;
++        try {
++            if (TradeEscort.beforePlayerTravel(2) || TradeEscort.beforeTravel(2)) {
++                TradeEscort.intentionalWait();
++                return 5;
++            }
++            return gemSource.guildDestination() == 4 ? 4 : 0;
++        } catch (Exception | LinkageError unavailable) { return 0; }
++    }
++
+     private static Long balance() {
++        if (BrandKeyStateSource.guildSelected()) return null;
+         try {
+@@ -157,2 +174,3 @@
+     private static void sample(long l) throws Exception {
++        if (BrandKeyStateSource.guildSelected()) return;
+         if (!TradeSupport.loadIdentity()) {
+@@ -176,2 +194,40 @@
 +    // Shared by Farm and V3 only in the same client class loader.
 +    public static synchronized boolean holdItemRevive() {
 +        try {
@@ -34,6 +58,7 @@
      public static synchronized boolean beforeTick() {
 +        try {
 +            if (observeGemRevive()) return true;
++            if (BrandKeyStateSource.guildSelected()) return false;
 +        } catch (Exception | LinkageError unavailable) {
 +            boolean bound = gemSource != null;
 +            resetGemObservation();

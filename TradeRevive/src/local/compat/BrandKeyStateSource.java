@@ -123,6 +123,157 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
 
     // Each class loader receives its own marker. No player or frame is retained.
     private static volatile Object receipt;
+    // Reference IDs from AutoThuongNhanConfig.setAnimalVoi. These are
+    // inventory IDs, never indices for the Xiang action dispatcher.
+    static final int ELEPHANT_USE = 238, ELEPHANT_SHOP = 240, BLACK_PEARL = 4653;
+    // Selected by an explicit per-character trade frame. The watch setting
+    // is independent. Never silently revert to normal purchases on a reconnect.
+    private static volatile boolean guildRoute;
+    private static volatile Object routeReceipt;
+    private final Object routeAtBind = routeReceipt;
+
+    public static boolean guildSelected() { return guildRoute; }
+
+    static boolean guildHours(long utcMillis) {
+        long minute = ((utcMillis / 60000L) + 420L) % 1440L;
+        return minute >= 600 && minute < 960;
+    }
+
+    // A new route frame or player requires a new witnessed loading sequence.
+    private Object loadingToken;
+    private l1l11llilI1lllIi11 loadingPet;
+    private int loadingId, loadingZone;
+    private boolean witnessedEmpty, escortStarted;
+    private String previousNotice;
+
+    private static String foldTradeText(String value) {
+        if (value == null) return "";
+        return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+", "").toLowerCase(java.util.Locale.ROOT)
+            .replace('đ', 'd').trim().replaceAll("\\s+", " ");
+    }
+
+    private static boolean elephant(l1l11llilI1lllIi11 pet) {
+        // Inventory ID 238 is not the spawned entity's ID. Require both the
+        // native owner lookup and an unambiguous type label on the entity.
+        return pet != null && pet.IiIll1ii1lIll1i >= 0 && !pet.iIlii1I1Ili1iIIllIiI1IiIliI
+            && pet.ilIII1111l1i1liIil11 > 0 && pet.IlIIl1I1IIIililIil1iiI != 4
+            && "voi vang".equals(foldTradeText(pet.lil11iIIiII111l1iI1ili1I));
+    }
+
+    // 0 stops travel, 1/2 use native routing, 3 starts phase 2 once,
+    // 4 runs the existing V3 escort. Never invoke the regular shop or sale.
+    synchronized int guildDestination() {
+        Object token = routeReceipt;
+        try {
+            if (token == null || token == routeAtBind || invalid || !sameSession()
+                    || Thread.currentThread() != thread || !LoginCodec.automationEnabled()
+                    || !guildHours(System.currentTimeMillis()) || activeTradeLeaseId() == 0
+                    || legacyEnabled.getBoolean(null)
+                    || player.IlIIl1I1IIIililIil1iiI == 4 || player.ilIII1111l1i1liIil11 <= 0) return 0;
+            lilIl1i1l1I1Iili map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
+            if (map == null || token != routeReceipt || !guildRoute) return 0;
+            if (loadingToken != token) {
+                loadingToken = token;
+                witnessedEmpty = escortStarted = false;
+                loadingPet = null;
+            }
+            int phase = v3Phase.getInt(null);
+            l1l11llilI1lllIi11 pet = ModAutoTrade.llIIilIiiiIl1lII11();
+            if (escortStarted) {
+                if (phase != 2 || !elephant(pet) || pet.IiIll1ii1lIll1i != loadingId
+                        || map.IliIl1i11Ilii1li1II1iIl == 8) return 0;
+                return 4;
+            }
+            if (phase != 0) return 0;
+            int distance = Math.abs(player.l1IilIi1ilil1lli1I1lii1Ill - 336)
+                + Math.abs(player.l11iliIII1ii1lilI1IlIl - 432);
+            int zone = lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I;
+            if (map.IliIl1i11Ilii1li1II1iIl != 52 || distance > 40) {
+                witnessedEmpty = false;
+                if (pet != null || loadingPet != null) return 0;
+                return map.IliIl1i11Ilii1li1II1iIl != 52 ? 1 : 2;
+            }
+            if (pet == null) {
+                witnessedEmpty = loadingPet == null && zone >= 0;
+                loadingZone = zone;
+                return 0;
+            }
+            if (!witnessedEmpty || zone != loadingZone || !elephant(pet)) {
+                witnessedEmpty = false;
+                return 0;
+            }
+            String notice = foldTradeText(mod.liliIl1li11l1IIilIlI1l1l.i1IIIIll1i1I1Iii1i);
+            if (loadingPet == null) {
+                loadingPet = pet;
+                loadingId = pet.IiIll1ii1lIll1i;
+                previousNotice = notice;
+                return 0;
+            }
+            if (pet != loadingPet || pet.IiIll1ii1lIll1i != loadingId || notice.equals(previousNotice)) return 0;
+            previousNotice = notice;
+            if (!notice.contains("ngoc trai den") || !notice.contains("da day")
+                    || notice.contains("hanh trang") || notice.contains("khong")
+                    || notice.contains("het hang") || mod.liliIl1li11l1IIilIlI1l1l.l1lli1lIliIiiiIliIilII
+                    || token != routeReceipt || !sameSession()) return 0;
+            escortStarted = true;
+            return 3;
+        } catch (Exception | LinkageError unavailable) { return 0; }
+    }
+
+    private static volatile Object guildFrame;
+    private static int guildThreshold;
+    private final Object guildAtBind = guildFrame;
+    private long lastStock = System.currentTimeMillis();
+
+    private static void guildOptions(String options) {
+        int threshold = -1;
+        boolean watch = false, limit = false;
+        for (String option : options.split(";")) {
+            String[] pair = option.trim().split("=", 2);
+            if (pair.length != 2) continue;
+            if ("cfg_trade_guild_watch".equals(pair[0])) {
+                if (watch || !"1".equals(pair[1])) return;
+                watch = true;
+            } else if ("cfg_trade_guild_threshold".equals(pair[0])) {
+                if (limit || !pair[1].matches("-1|[0-9]{1,5}")) return;
+                threshold = Integer.parseInt(pair[1]);
+                limit = true;
+            }
+        }
+        if (watch && limit) {
+            guildThreshold = threshold;
+            guildFrame = new Object();
+        }
+    }
+
+    private static final java.util.regex.Pattern PEARLS = java.util.regex.Pattern.compile(
+        "\\bngoc trai den\\s*(?:[:=-]\\s*)?(?:con lai|con|chi con)?\\s*([0-9]{1,6})(?![0-9]|[.,][0-9])");
+    private void observePearls() {
+        try {
+            Object frame = guildFrame;
+            if (frame == null || frame == guildAtBind) return;
+            long stamp = mod.liliIl1li11l1IIilIlI1l1l.Ili1ililIII1liII1liiil1iii1I;
+            if (stamp <= lastStock) return;
+            lastStock = stamp;
+            long now = System.currentTimeMillis();
+            int hour = (int)((now / 3600000L + 7) % 24);
+            if (hour < 10 || hour >= 16 || stamp > now || now - stamp > 60000) return;
+            lilIl1i1l1I1Iili map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
+            if (map == null || map.IliIl1i11Ilii1li1II1iIl != 52) return;
+            String text = mod.liliIl1li11l1IIilIlI1l1l.iIililIIl1iIli;
+            if (text == null || stamp != mod.liliIl1li11l1IIilIlI1l1l.Ili1ililIII1liII1liiil1iii1I) return;
+            java.util.regex.Matcher match = PEARLS.matcher(text);
+            if (!match.find()) return;
+            int count = Integer.parseInt(match.group(1));
+            if (match.find() || (guildThreshold >= 0 && count > guildThreshold)
+                    || guildFrame != frame || !sameSession()) return;
+            mod.liliIl1li11l1IIilIlI1l1l.IIlIiIliiiillIi1lilii1lill1I("Bang: Ngọc Trai Đen còn " + count);
+        } catch (RuntimeException | LinkageError unavailable) {
+            // Observation must never interrupt native trading or revival.
+        }
+    }
+
     private final Object atBind = receipt;
     private Object livingReceipt;
 
@@ -131,16 +282,34 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (raw == null) return;
         boolean full = raw.startsWith("MODS|");
         boolean scoped = raw.startsWith("MODS_SCOPED|");
-        if (raw.startsWith("MODS_BOOT|")) { receipt = null; return; }
+        if (raw.startsWith("MODS_BOOT|")) {
+            receipt = guildFrame = routeReceipt = null;
+            for (String key : raw.substring(10).split(";")) {
+                if (key.startsWith("cfg_trade_guild_route=") && !key.equals("cfg_trade_guild_route=0"))
+                    guildRoute = true;
+            }
+            return;
+        }
         if (!full && !scoped) return;
         boolean trade = full || raw.startsWith("MODS_SCOPED|buon|")
             || raw.startsWith("MODS_SCOPED|autobuon|");
         if (!full && !raw.contains("cfg_trade_") && !raw.contains("db_hs")
                 && !raw.contains("cfg_master_auto") && !raw.contains("db_on")) return;
-        receipt = null;
+        receipt = guildFrame = routeReceipt = null;
         if (!merged || !trade || !LoginCodec.automationEnabled()) return;
         int start = full ? 5 : raw.indexOf('|', 12) + 1;
         if (start <= 0) return;
+        String choice = null;
+        for (String entry : raw.substring(start).split(";")) {
+            if (!entry.startsWith("cfg_trade_guild_route=")) continue;
+            if (choice != null) { guildRoute = true; return; }
+            choice = entry.substring("cfg_trade_guild_route=".length()).trim();
+        }
+        if (choice != null) {
+            guildRoute = !"0".equals(choice);
+            if ("1".equals(choice)) routeReceipt = new Object();
+        }
+        guildOptions(raw.substring(start));
         int seen = 0;
         for (String part : raw.substring(start).split(";")) {
             int eq = part.indexOf('=');
@@ -442,6 +611,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 || dead == hasHealth || (old && v3))
             return new State(owner, null, false, true, false, false, now, 0, -1);
         if (alive) {
+            if (!readWallet && enabled) observePearls();
             sawAlive = true;
             clearReviveBinding();
             if (enabled && owner == Owner.TRADE_V3 && observedReceipt != null

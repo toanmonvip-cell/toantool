@@ -1,0 +1,46 @@
+--- a/Runtime/B/Type399_c.cs
++++ b/Runtime/B/Type399_c.cs
+@@ -366,1 +366,7 @@
+-	public CheckBox ChkBatDiBuon
++	#if TRADE_REVIVE_OPTIONS
++    private readonly CheckBox guildRoute = new CheckBox { Text = "Buôn bang 10–16h · dắt thú thử nghiệm" };
++    private readonly CheckBox guildWatch = new CheckBox { Text = "Theo dõi Buôn bang 10–16h (chỉ đọc)" };
++    private readonly CheckBox guildLimit = new CheckBox { Text = "Báo khi Ngọc Trai Đen còn ≤" };
++    private readonly NumericUpDown guildStock = new NumericUpDown { Maximum = 99999 };
++#endif
++    public CheckBox ChkBatDiBuon
+@@ -920,0 +927,5 @@
++                guildRoute.Checked = func("cfg_trade_guild_route", 0) == 1;
++                guildWatch.Checked = func("cfg_trade_guild_watch", 0) == 1;
++                int threshold = func("cfg_trade_guild_threshold", -1);
++                guildLimit.Checked = threshold >= 0 && threshold <= 99999;
++                guildStock.Value = guildLimit.Checked ? threshold : 0;
+@@ -1004,0 +1016,4 @@
++            dictionary["cfg_trade_guild_route"] = guildRoute.Checked ? "1" : "0";
++            dictionary["cfg_trade_guild_watch"] = guildWatch.Checked ? "1" : "0";
++            dictionary["cfg_trade_guild_threshold"] = guildLimit.Checked
++                ? guildStock.Value.ToString(CultureInfo.InvariantCulture) : "-1";
+@@ -1359,0 +1375,15 @@
++#if TRADE_REVIVE_OPTIONS
++        tradeGrid.RowCount = 19;
++        for (int row = 14; row < 19; row++) tradeGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
++        action(guildRoute, 0, 14, true);
++        action(guildWatch, 0, 18, true);
++        action(new Label { Text = "Cổng địa ngục → Thung lũng Kỳ Bí\nVoi Vàng · Ngọc Trai Đen\nThả voi và mua bán thủ công. Chỉ dắt khi nhận đúng thông báo đầy Ngọc Trai Đen." }, 0, 15, true);
++        action(guildLimit, 0, 16, true);
++        action(guildStock, 0, 17, true);
++        guildLimit.Enabled = guildStock.Enabled = false;
++        guildWatch.CheckedChanged += (sender, args) => {
++            guildLimit.Enabled = guildWatch.Checked;
++            guildStock.Enabled = guildWatch.Checked && guildLimit.Checked;
++        };
++        guildLimit.CheckedChanged += (sender, args) => guildStock.Enabled = guildWatch.Checked && guildLimit.Checked;
++#endif
+--- a/Runtime/TradeReviveOptions.cs
++++ b/Runtime/TradeReviveOptions.cs
+@@ -19,1 +19,1 @@
+-            serialized.IndexOf(ModeKey, StringComparison.OrdinalIgnoreCase) < 0)
++            (serialized.IndexOf(ModeKey, StringComparison.OrdinalIgnoreCase) < 0 && serialized.IndexOf("cfg_trade_guild_", StringComparison.OrdinalIgnoreCase) < 0))
+@@ -28,0 +29,2 @@
++            if (eq > 0 && string.Equals(parts[i].Substring(0, eq).Trim(), "cfg_trade_guild_watch", StringComparison.OrdinalIgnoreCase)) parts[i] = "cfg_trade_guild_watch=0";
++            if (eq > 0 && string.Equals(parts[i].Substring(0, eq).Trim(), "cfg_trade_guild_route", StringComparison.OrdinalIgnoreCase)) parts[i] = parts[i].Substring(eq + 1).Trim() == "0" ? "cfg_trade_guild_route=0" : "cfg_trade_guild_route=hold";
