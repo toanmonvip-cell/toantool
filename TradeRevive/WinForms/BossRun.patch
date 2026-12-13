@@ -1,0 +1,11 @@
+--- a/Runtime/C/Type707_b.cs
++++ b/Runtime/C/Type707_b.cs
+@@ -10220,0 +10221,8 @@
++		// Boss hunting is configured independently of the five scheduled jobs.
++		// Only the running path can select it. The paused path (8206) stays off.
++		if (featureType2 == Type750_c.AutoLevel && Method8143(text, "cfg_boss_active") == "1")
++		{
++			P_1 = "autoboss";
++			// Keep the idle frame's disabled job switches, including auto sell.
++			return Method8139(Method8204(text), "cfg_master_auto", "1");
++		}
