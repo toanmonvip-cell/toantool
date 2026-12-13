@@ -20,3 +20,26 @@ AutoThuongNhanConfig.setAnimalVoi của JAR tham khảo đặt 238 cho sử dụ
 2. Áp dụng WinForms/GuildRoute.patch bằng git apply --unidiff-zero trong Project C# đã phục hồi có TradeReviveOptions. Chỉ áp dụng trên cùng bản nguồn. BuildPair.proj cần TradeReviveOptions=true.
 3. Chạy buildtools/GuildRoute.java bằng JDK 21 với ASM 9, đối số là đường dẫn lớp ModAutoTradeV3.class gốc và tệp đầu ra riêng. Bước này kiểm tra SHA-256 đầu vào và giữ các kiểm tra quyền gốc. Cần quy trình đóng gói được nhà phát triển hỗ trợ cho mod-auto-dibuon.bin.
 4. Đã kiểm tra biên dịch C# có cảnh báo, nạp lớp bằng -Xverify:all, 1.440 phút trong ngày và bốn lần chuyển cấu hình ngoại tuyến. Chưa nghiệm thu Windows hoặc máy chủ.
+
+## Kết quả đối chiếu Launcher V7.20
+
+Đã kiểm tra tệp Launcher.jar có SHA-256 `e6887baae6d576ab238c19729d71cfa555aa671bb808289419bf41b22e4d2652`. Kết quả này thay cho nhận định trước đây rằng chưa biết bảng ánh xạ. Trong phiên bản này, hai lựa chọn được phân giải cục bộ.
+
+`ModRuntimeBridge.l1lli1lIliIiiiIliIilII(String,int)` gọi `EncryptedRuntimeLoader.LoadedRuntime.peekRuntimeAction(String,int)`, sau đó đến `resolveAction`. Kiểm tra tĩnh và gọi hàm tra cứu chỉ đọc trên bản gốc cho kết quả sau.
+
+| Chỉ số | appjava_buon.thu_cuoi | appjava_buon.mua_gem |
+| --- | --- | --- |
+| 0 | Lừa 76 | Kim Cương 3592 |
+| 1 | Lạc Đà 80 | Ruby 3591 |
+| 2 | Bò 84 | Saphia 3590 |
+| Khác | Như 0 | Như 0 |
+
+Đã đối chiếu 0, 1, 2, 3, 238, 240, 4653 trên cả hai khóa, 14 lượt chỉ đọc. Các giá trị 3, 238, 240, 4653 trả về đúng cùng kết quả với 0. Không gọi thực thi hành động. Tên vật phẩm được đối chiếu với AutoThuongNhanConfig của JAR tham khảo. Không truyền ID làm chỉ số và không tự thêm lựa chọn 3.
+
+### Nhận diện thú và xác nhận hàng
+
+Lớp thực thể `IiIllli1II1lli11i11I` tách ID cá thể, mã loại, tên hiển thị và chủ. Các mã 176 và 177 nằm cùng nhóm xử lý với 131 và 132. Chưa có bằng chứng ghép mã 176 hoặc 177 với Voi Vàng. Không dùng ID vật phẩm 238 làm ID cá thể. AutoThuongNhanPetLock của bản tham khảo cũng tìm theo chữ và kiểm tra chủ.
+
+Bản tham khảo dùng bộ đếm mua, V3 dùng thông báo đầy chung. Điều kiện cần đồng thời tên ngọc và chữ “đã đầy” trong ứng viên chưa được xác nhận. Nếu Client chỉ trả “đã đầy”, phải có bằng chứng loại hàng của lần mua hiện tại trước khi giao lại V3. Khi kiểm thử thủ công cần ghi nhận tên, mã loại thú trước và sau chuyển map, lựa chọn tại NPC, phản hồi mua thành công, đầy và hết hàng. Không ghi danh tính hoặc dữ liệu phiên.
+
+Giữ nguyên Launcher. Cần API Client được hỗ trợ để dùng vật phẩm hành trang và chọn dòng hàng NPC theo ID, kèm kết quả thao tác, hoặc bản nhà phát triển hỗ trợ hai lựa chọn bang. Chưa có bằng chứng bản hiện tại hỗ trợ các thao tác đó qua hai khóa trên.
