@@ -8,6 +8,8 @@ import IIlIiIliiiillIi1lilii1lill1I.lilIl1i1l1I1Iili;
 import IIlIiIliiiillIi1lilii1lill1I.l1l11llilI1lllIi11;
 import IIlIiIliiiillIi1lilii1lill1I.llI1iiIIill1l111iIiI;
 import java.lang.reflect.Field;
+import IIlIiIliiiillIi1lilii1lill1I.ii1lI11l1IIIiiiiilIili;
+import IIlIiIliiiillIi1lilii1lill1I.lII1i11iIlIililIli;
 import IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -139,6 +141,48 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         return minute >= 600 && minute < 960;
     }
 
+    // The UI callback may be on another thread. Publish an immutable observation
+    // only. The V3 thread owns the route state and rechecks player, zone and pet.
+    private static final class Selection {
+        final Object token, player, map;
+        final int zone, id;
+        final long time;
+        final String notice;
+        Selection(Object token, int id) {
+            this.token = token;
+            this.id = id;
+            player = i1liIIii1IlIl1illlIIilIl.i1iiIi11IIilI1IiiIl11;
+            map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
+            zone = lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I;
+            time = System.nanoTime();
+            notice = foldTradeText(mod.liliIl1li11l1IIilIlI1l1l.i1IIIIll1i1I1Iii1i);
+        }
+    }
+    private static volatile Selection selection;
+    private Selection consumed;
+    private boolean useSelected;
+    private long useAt, petAt, buyAt;
+    public static void onTradeSelection(int index, int command, Object rows, int tab) {
+        Object token = routeReceipt;
+        if (!guildRoute || token == null || (command != 6 && command != 2
+                && command != 3 && command != 31)) return;
+        selection = null;
+        try {
+            if (!(rows instanceof llI1iiIIill1l111iIiI) || index < 0) return;
+            llI1iiIIill1l111iIiI list = (llI1iiIIill1l111iIiI)rows;
+            if (index >= list.llil11il1iII1lI()) return;
+            Object row = list.IIlIiIliiiillIi1lilii1lill1I(index);
+            if (!(row instanceof ii1lI11l1IIIiiiiilIili)) return;
+            int id = ((ii1lI11l1IIIiiiiilIili)row).i1Iill11iIIiilI11l;
+            boolean bag = rows == lII1i11iIlIililIli.IIiiI11llI11lll1;
+            if (command == 6 ? !bag || id != ELEPHANT_USE : bag || tab != 1 || id != BLACK_PEARL) return;
+            if (row == list.IIlIiIliiiillIi1lilii1lill1I(index) && token == routeReceipt)
+                selection = new Selection(token, id);
+        } catch (RuntimeException | LinkageError ignored) {
+            selection = null;
+        }
+    }
+
     // A new route frame or player requires a new witnessed loading sequence.
     private Object loadingToken;
     private l1l11llilI1lllIi11 loadingPet;
@@ -175,7 +219,9 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             if (map == null || token != routeReceipt || !guildRoute) return 0;
             if (loadingToken != token) {
                 loadingToken = token;
-                witnessedEmpty = escortStarted = false;
+                witnessedEmpty = escortStarted = useSelected = false;
+                consumed = selection;
+                useAt = petAt = buyAt = 0;
                 loadingPet = null;
             }
             int phase = v3Phase.getInt(null);
@@ -190,29 +236,54 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 + Math.abs(player.l11iliIII1ii1lilI1IlIl - 432);
             int zone = lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I;
             if (map.IliIl1i11Ilii1li1II1iIl != 52 || distance > 40) {
-                witnessedEmpty = false;
+                witnessedEmpty = useSelected = false;
+                consumed = selection;
                 if (pet != null || loadingPet != null) return 0;
                 return map.IliIl1i11Ilii1li1II1iIl != 52 ? 1 : 2;
             }
+            Selection event = selection;
+            long now = System.nanoTime();
+            if (event != null && event != consumed && event.token == token && event.map == map
+                    && event.player == player && event.zone == zone && zone == loadingZone
+                    && witnessedEmpty && now - event.time >= 0 && now - event.time < TimeUnit.SECONDS.toNanos(5)) {
+                consumed = event;
+                if (event.id == ELEPHANT_USE && loadingPet == null) {
+                    useSelected = true;
+                    useAt = event.time;
+                }
+                if (event.id == BLACK_PEARL && pet != null && pet == loadingPet && event.time - petAt > 0) {
+                    buyAt = event.time;
+                    previousNotice = event.notice;
+                }
+            }
+            if (useSelected && loadingPet == null && (zone != loadingZone || event != consumed
+                    || now - useAt > TimeUnit.SECONDS.toNanos(15))) useSelected = false;
             if (pet == null) {
                 witnessedEmpty = loadingPet == null && zone >= 0;
                 loadingZone = zone;
                 return 0;
             }
-            if (!witnessedEmpty || zone != loadingZone || !elephant(pet)) {
+            if (!useSelected || !witnessedEmpty || zone != loadingZone || !elephant(pet)) {
                 witnessedEmpty = false;
                 return 0;
             }
             String notice = foldTradeText(mod.liliIl1li11l1IIilIlI1l1l.i1IIIIll1i1I1Iii1i);
             if (loadingPet == null) {
+                petAt = now;
                 loadingPet = pet;
                 loadingId = pet.IiIll1ii1lIll1i;
                 previousNotice = notice;
                 return 0;
             }
-            if (pet != loadingPet || pet.IiIll1ii1lIll1i != loadingId || notice.equals(previousNotice)) return 0;
+            if (pet != loadingPet || pet.IiIll1ii1lIll1i != loadingId) {
+                witnessedEmpty = false;
+                return 0;
+            }
+            if (notice.equals(previousNotice)) return 0;
             previousNotice = notice;
-            if (!notice.contains("ngoc trai den") || !notice.contains("da day")
+            if (event == null || event != consumed || event != selection || event.id != BLACK_PEARL
+                    || buyAt == 0 || buyAt != event.time || now - buyAt > TimeUnit.SECONDS.toNanos(10)
+                    || notice.equals(event.notice) || !notice.contains("ngoc trai den") || !notice.contains("da day")
                     || notice.contains("hanh trang") || notice.contains("khong")
                     || notice.contains("het hang") || mod.liliIl1li11l1IIilIlI1l1l.l1lli1lIliIiiiIliIilII
                     || token != routeReceipt || !sameSession()) return 0;
@@ -283,6 +354,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         boolean full = raw.startsWith("MODS|");
         boolean scoped = raw.startsWith("MODS_SCOPED|");
         if (raw.startsWith("MODS_BOOT|")) {
+            selection = null;
             receipt = guildFrame = routeReceipt = null;
             for (String key : raw.substring(10).split(";")) {
                 if (key.startsWith("cfg_trade_guild_route=") && !key.equals("cfg_trade_guild_route=0"))
@@ -295,6 +367,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             || raw.startsWith("MODS_SCOPED|autobuon|");
         if (!full && !raw.contains("cfg_trade_") && !raw.contains("db_hs")
                 && !raw.contains("cfg_master_auto") && !raw.contains("db_on")) return;
+        selection = null;
         receipt = guildFrame = routeReceipt = null;
         if (!merged || !trade || !LoginCodec.automationEnabled()) return;
         int start = full ? 5 : raw.indexOf('|', 12) + 1;

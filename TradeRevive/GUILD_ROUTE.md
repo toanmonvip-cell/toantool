@@ -43,3 +43,13 @@ Lớp thực thể `IiIllli1II1lli11i11I` tách ID cá thể, mã loại, tên h
 Bản tham khảo dùng bộ đếm mua, V3 dùng thông báo đầy chung. Điều kiện cần đồng thời tên ngọc và chữ “đã đầy” trong ứng viên chưa được xác nhận. Nếu Client chỉ trả “đã đầy”, phải có bằng chứng loại hàng của lần mua hiện tại trước khi giao lại V3. Khi kiểm thử thủ công cần ghi nhận tên, mã loại thú trước và sau chuyển map, lựa chọn tại NPC, phản hồi mua thành công, đầy và hết hàng. Không ghi danh tính hoặc dữ liệu phiên.
 
 Giữ nguyên Launcher. Cần API Client được hỗ trợ để dùng vật phẩm hành trang và chọn dòng hàng NPC theo ID, kèm kết quả thao tác, hoặc bản nhà phát triển hỗ trợ hai lựa chọn bang. Chưa có bằng chứng bản hiện tại hỗ trợ các thao tác đó qua hai khóa trên.
+
+## Đối chiếu lựa chọn trong TabShopNew
+
+Trong core V7.20, lớp `li1i1ll1liIIlIlI1IlII` xử lý thao tác theo dòng đang chọn. Phương thức `IIlIiIliiiillIi1lilii1lill1I(int,Object)` lấy danh sách tương ứng với tab trước khi đọc `idSelect`. Dòng vật phẩm chứa ID ở trường `i1Iill11iIIiilI11l`. Vị trí dòng có thể khác ID. Lệnh 6 có nhiều nhánh dùng vật phẩm. Lệnh 2 xử lý số lượng, 3 và 31 có đường mua một đơn vị. Bấm nút chưa chứng minh Client đã chấp nhận hoặc máy chủ đã xử lý.
+
+Chạy buildtools/GuildSelection.java bằng JDK 21 và ASM 9 với lớp TabShopNew gốc và đường dẫn đầu ra riêng, cùng bản core đã biên dịch từ src. Không ghép riêng với V3 cũ. Công cụ kiểm tra SHA-256 đầu vào. Điểm đọc đính kèm giữ nguyên chỉ số được chọn, không gọi lệnh, không đổi hàng và không sửa Launcher.
+
+Ứng viên chờ thấy thao tác thủ công trên dòng hành trang 238, rồi thấy Voi Vàng đúng chủ trong 15 giây. Sau đó cần thao tác trên dòng 4653 ở tab mua 1 và thông báo mới ghi rõ Ngọc Trai Đen đã đầy trong 10 giây. Khoảng 10 giây này chỉ giới hạn tuổi thông báo, không đọc vàng hay đổi map. ID tab 1 dựa trên JAR tham khảo. Chưa xác nhận giao diện NPC thực tế dùng đúng tab, dạng thông báo hoặc đường gọi này. Khi không khớp thì giữ tại NPC. Không coi mốc thời gian là xác nhận giao dịch.
+
+Kiểm tra ngoại tuyến đã nạp lớp đã sửa với -Xverify:all và đối chiếu chuỗi opcode. Chỉ phương thức trên có thêm sáu chỉ thị. Cần kiểm tra tại NPC bằng tài khoản thử nghiệm trước khi nối thao tác tự động. Không dùng bản mã nguồn này như gói cài đặt.
