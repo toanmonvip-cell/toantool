@@ -196,12 +196,44 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     // hold a newer login's settings when an old logout callback arrives.
     @Override public synchronized void close() {
         invalid = true;
+        holdingItems = false;
         sawAlive = wasDead = false;
         lastLivingEscort = waitingForEscort = null;
         lastEscortLeaseId = 0;
     }
 
     @Override public synchronized State current() { return sample(true); }
+
+    // Called on the same client thread before the shared item handler.
+    // Require a living observation on this binding and the current V3 grant.
+    synchronized boolean holdItemRevive() {
+        if (invalid || Thread.currentThread() != thread || !sawAlive || !sameSession()
+                || player.IlIIl1I1IIIililIil1iiI != 4 || player.ilIII1111l1i1liIil11 > 0
+                || !ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I || !LoginCodec.automationEnabled())
+            return false;
+        try {
+            if (legacyEnabled.getBoolean(null)) return false;
+            // A long wait can expire the V3 grant. Do not suppress a different owner.
+            if (holdingItems && ACTIVE_LEASE.get(null) != null
+                    && ACTIVE_LEASE.get(null) != V3_LEASE.get(null)) {
+                holdingItems = false;
+                return false;
+            }
+        } catch (IllegalAccessException unavailable) {
+            return false;
+        }
+        Mode mode = configuredMode();
+        if (mode == null || mode == Mode.LEGACY || mode != livingMode) {
+            holdingItems = false;
+            return false;
+        }
+        if (!holdingItems && activeTradeLeaseId() == 0) return false;
+        holdingItems = true;
+        return true;
+    }
+
+    private boolean holdingItems;
+    private Mode livingMode;
 
     synchronized boolean hasReviveButton() {
         return !invalid && Thread.currentThread() == thread && sameSession()
@@ -270,7 +302,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 || hasHealth != (player.ilIII1111l1i1liIil11 > 0)
                 || dead == hasHealth || (old && v3))
             return new State(owner, null, false, true, false, false, now, 0, -1);
-        if (alive) sawAlive = true;
+        if (alive) {
+            sawAlive = true;
+            holdingItems = false;
+            livingMode = enabled && owner == Owner.TRADE_V3 ? mode : null;
+        }
         if (dead && !wasDead && sawAlive) {
             episode++;
             before = previous;

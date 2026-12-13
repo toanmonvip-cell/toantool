@@ -1,7 +1,15 @@
 --- a/local/compat/TradeSupport.java
 +++ b/local/compat/TradeSupport.java
-@@ -176,2 +176,72 @@
-+    // Read-only, under the existing synchronized beforeTick lock.
+@@ -176,2 +176,81 @@
++    // Shared by Farm and V3 only in the same client class loader.
++    public static synchronized boolean holdItemRevive() {
++        try {
++            return gemSource != null && gemSource.holdItemRevive();
++        } catch (RuntimeException | LinkageError unavailable) {
++            return false;
++        }
++    }
++
 +    private static BrandKeyStateSource gemSource;
 +    private static long gemDeath, gemStart, gemLease;
 +    private static GemReviveFlow.Mode gemMode;
@@ -69,6 +77,7 @@
      public static synchronized boolean beforeTick() {
 +        try {
 +            observeGemRevive();
++            if (holdItemRevive()) return true;
 +        } catch (Exception | LinkageError unavailable) {
 +            resetGemObservation();
 +        }

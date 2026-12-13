@@ -142,3 +142,11 @@ Trong V7.20, hàm tạo nhân vật gán nút Hồi sinh tại 103. Nhánh chế
 TradeSupport.beforeTick ghi NATIVE_BUTTON, DELAY, DIALOG và CLOSED cho lựa chọn Ngọc. CLOSED không xác nhận thành công. Không gửi lại. Chỉ ghi ALIVE sau khi thấy nhân vật sống. Bộ đọc từ chối cấp quyền chi dựa riêng vào LoginCodec.current. Cần chứng minh thao tác mở không ghi nợ trực tiếp, phân biệt phản hồi cũ sau đổi phiên và điều phối với nhánh hồi sinh chung của Farm trước khi cho phép tự động. Chưa thay ModAutoFarm, ModAutoTradeV3 hay Auto Dắt Thú.
 
 Đã kiểm tra 20 lớp và nạp Runtime.dat thử qua Launcher.jar gốc, đối chiếu 8 bản ghi cấu hình AppManager đã xuất trên hai bộ nạp tách biệt. Chưa nghiệm thu Windows hoặc gọi giao dịch thật.
+
+### Thử phối hợp với hồi sinh Farm
+
+Bản thử riêng giữ thao tác Hồi sinh và OK cho người kiểm tra. Không tự chi ngọc. Chọn 1, 5 hoặc 10 giây · Ngọc, áp dụng trực tiếp sau đăng nhập lúc V3 đang dắt thú và nhân vật còn sống. Cấu hình chờ khi kết nối lại có thể đã được đổi về LEGACY. Khi thử, dùng tài khoản được phép, tắt mua thú tự động, kiểm tra vật phẩm trước và sau và chờ qua mốc 14 giây. Thử mở hộp thoại bằng tay và chọn Hủy. Nếu nhánh cũ vẫn hoạt động, dừng thử. Ghi riêng kết quả ca thường khi đổi lại chế độ lúc đang sống.
+
+Trong bản dựng riêng, FarmGuard.java dùng Java 17 và ASM 9.7.1 tại bước dựng. Hai đối số là tệp ModAutoFarm.class trích từ bản nền và đường dẫn đầu ra mới. Chỉ nhận đúng SHA-256 lớp đã đối chiếu. Hàm iIl11ii1ilIilIliI1i dùng thêm kết quả TradeSupport.holdItemRevive tại điều kiện đặt lại bộ đếm gốc. 177 phương thức còn lại có cùng mã lệnh. TradeSupport.beforeTick trả về sớm khi đang giữ nhánh này, trước xử lý thay thú và hồi sinh cũ của V3. Giữ nguyên JAR mod-auto-dibuon. Không gọi callback trả phí.
+
+Chỉ giữ khi đã thấy sống với lựa chọn tương ứng trên cùng phiên, V3 có quyền điều khiển và sau đó thấy chết. Qua thời gian chờ dài, quyền có thể hết hạn. Khi chưa có chủ khác, tiếp tục giữ trong lần chết đã nhận. Khi chưa đủ điều kiện, cấu hình thay đổi hoặc mất liên kết, đường cũ có thể vẫn hoạt động. Chưa kiểm chứng nhánh giữ trong game, chuyển tab, cấp lại quyền, giữ thú hoặc tiếp tục đúng chuyến. Loader gốc đã nạp bản thử và chạy hàm Farm khi chưa đăng nhập qua 8 lần áp dụng cấu hình ngoại tuyến. Không suy ra kết quả khi nhân vật đang chết.
