@@ -148,6 +148,12 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         final int zone, id;
         final long time;
         final String notice;
+        boolean current() {
+            return token != null && token == (guildRoute ? routeReceipt : guildFrame)
+                && player != null && player == i1liIIii1IlIl1illlIIilIl.i1iiIi11IIilI1IiiIl11
+                && map != null && map == IIIiilililIilIli.IIIiiiiliIl1Iiiii11
+                && zone == lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I;
+        }
         Selection(Object token, int id) {
             this.token = token;
             this.id = id;
@@ -162,11 +168,51 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private static final ThreadLocal<Selection> pendingRow = new ThreadLocal<Selection>();
     private static final ThreadLocal<Selection> dispatched = new ThreadLocal<Selection>();
 
+    // Diagnostic mode records only fixed categories, never message text or player identifiers.
+    private static volatile Selection watched;
+    private static final String traceId = Integer.toHexString(System.identityHashCode(BrandKeyStateSource.class));
+    private static void traceGuild(String category) {
+        try {
+            if (guildFrame == null) return;
+            java.nio.file.Path file = java.nio.file.Paths.get(System.getProperty("user.home"), "TOAN-GuildWatch.log");
+            if (java.nio.file.Files.exists(file) && java.nio.file.Files.size(file) >= 1048576L) return;
+            String line = System.currentTimeMillis() + " " + traceId + " " + category + "\r\n";
+            java.nio.file.Files.write(file, line.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND,
+                java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        } catch (Exception | LinkageError ignored) { }
+    }
+
+    public static void observeGuildNotice(String text) {
+        Selection row = watched;
+        if (row == null || guildFrame == null || text == null || text.isEmpty()) return;
+        try {
+            if (!row.current() || System.nanoTime() - row.time > TimeUnit.SECONDS.toNanos(15)) {
+                if (watched == row) watched = null;
+                return;
+            }
+            String value = foldTradeText(text);
+            if (value.contains("het hang")) traceGuild("OUT_OF_STOCK");
+            else if (value.contains("khong the mua")) traceGuild("BUY_REFUSED");
+            else if (fullCargoNotice(value)) traceGuild("FULL_NOTICE");
+            else if (value.contains("ngoc trai den")) traceGuild("PEARL_NOTICE");
+            else if (value.contains("voi vang")) traceGuild("ELEPHANT_NOTICE");
+        } catch (RuntimeException | LinkageError ignored) { }
+    }
+
+    public static void checkUseRow(int id) {
+        validateRow(id, 1, ELEPHANT_USE);
+    }
+
     public static void checkTradeRow(int id, int quantity) {
+        validateRow(id, quantity, BLACK_PEARL);
+    }
+
+    private static void validateRow(int id, int quantity, int expected) {
         Selection row = pendingRow.get();
         pendingRow.remove();
         dispatched.remove();
-        if (row != null && row.token == routeReceipt && row.id == id && id == BLACK_PEARL
+        if (row != null && row.current() && row.id == id && id == expected
                 && quantity > 0 && System.nanoTime() - row.time < TimeUnit.SECONDS.toNanos(5))
             dispatched.set(row);
     }
@@ -174,20 +220,27 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     public static void tradeCallReturned() {
         Selection row = dispatched.get();
         dispatched.remove();
-        if (row != null && guildRoute && row.token == routeReceipt) selection = row;
+        if (row == null || !row.current()) return;
+        if (guildRoute) selection = row;
+        if (guildFrame != null) {
+            watched = row;
+            traceGuild(row.id == ELEPHANT_USE ? "USE_RETURNED_238" : "BUY_RETURNED_4653");
+        }
     }
 
     private Selection consumed;
     private boolean useSelected;
     private long useAt, petAt, buyAt;
     public static void onTradeSelection(int index, int command, Object rows, int tab) {
-        Object token = routeReceipt;
+        Object token = guildRoute ? routeReceipt : guildFrame;
         pendingRow.remove();
         dispatched.remove();
-        if (!guildRoute || token == null || (command != 6 && command != 2
+        if (token == null || (command != 6 && command != 2
                 && command != 3 && command != 31 && command != 34)) return;
-        selection = null;
+        selection = watched = null;
         try {
+            if (IIIiilililIilIli.IIIiiiiliIl1Iiiii11 == null
+                    || IIIiilililIilIli.IIIiiiiliIl1Iiiii11.IliIl1i11Ilii1li1II1iIl != 52) return;
             if (!(rows instanceof llI1iiIIill1l111iIiI) || index < 0) return;
             llI1iiIIill1l111iIiI list = (llI1iiIIill1l111iIiI)rows;
             if (index >= list.llil11il1iII1lI()) return;
@@ -195,11 +248,12 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             if (!(row instanceof ii1lI11l1IIIiiiiilIili)) return;
             int id = ((ii1lI11l1IIIiiiiilIili)row).i1Iill11iIIiilI11l;
             boolean bag = rows == lII1i11iIlIililIli.IIiiI11llI11lll1;
+            if (bag && id == ELEPHANT_USE) traceGuild("SELECT_238");
+            if (!bag && id == BLACK_PEARL) traceGuild("SELECT_4653_TAB_" + tab);
             if (command == 6 ? !bag || id != ELEPHANT_USE : bag || tab != 1 || id != BLACK_PEARL) return;
-            if (row != list.IIlIiIliiiillIi1lilii1lill1I(index) || token != routeReceipt) return;
+            if (row != list.IIlIiIliiiillIi1lilii1lill1I(index)) return;
             Selection observed = new Selection(token, id);
-            if (bag) selection = observed;
-            else pendingRow.set(observed);
+            if (observed.current()) pendingRow.set(observed);
         } catch (RuntimeException | LinkageError ignored) {
             selection = null;
         }
@@ -347,6 +401,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (watch && limit) {
             guildThreshold = threshold;
             guildFrame = new Object();
+            traceGuild("WATCH_ON");
         }
     }
 
@@ -387,7 +442,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         boolean scoped = raw.startsWith("MODS_SCOPED|");
         if (raw.startsWith("MODS_BOOT|")) {
             selection = null;
-            receipt = guildFrame = routeReceipt = null;
+            receipt = guildFrame = routeReceipt = watched = null;
             for (String key : raw.substring(10).split(";")) {
                 if (key.startsWith("cfg_trade_guild_route=") && !key.equals("cfg_trade_guild_route=0"))
                     guildRoute = true;
@@ -400,7 +455,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (!full && !raw.contains("cfg_trade_") && !raw.contains("db_hs")
                 && !raw.contains("cfg_master_auto") && !raw.contains("db_on")) return;
         selection = null;
-        receipt = guildFrame = routeReceipt = null;
+        receipt = guildFrame = routeReceipt = watched = null;
         if (!merged || !trade || !LoginCodec.automationEnabled()) return;
         int start = full ? 5 : raw.indexOf('|', 12) + 1;
         if (start <= 0) return;

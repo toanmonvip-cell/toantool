@@ -1,6 +1,6 @@
 # Buôn bang — bản ứng viên nạp hàng thủ công
 
-Chưa tích hợp vào Runtime.dat. Không cài riêng AppManager vào bản cũ vì V3 cũ sẽ tiếp tục buôn thường dù giao diện hiển thị tuyến bang.
+Đã tích hợp vào Runtime.dat của bản thử riêng TOAN_GuildV3_Manual_TEST.zip. Chưa nghiệm thu Windows hoặc game. Không cài riêng AppManager vào bản cũ vì V3 cũ sẽ tiếp tục buôn thường dù giao diện hiển thị tuyến bang.
 
 ## Phạm vi
 
@@ -18,7 +18,7 @@ AutoThuongNhanConfig.setAnimalVoi của JAR tham khảo đặt 238 cho sử dụ
 
 1. Áp dụng TradeSupport.patch vào nguồn Java gốc. Biên dịch cùng src với target Java 8 và các phụ thuộc Client.
 2. Áp dụng WinForms/GuildRoute.patch bằng git apply --unidiff-zero trong Project C# đã phục hồi có TradeReviveOptions. Chỉ áp dụng trên cùng bản nguồn. BuildPair.proj cần TradeReviveOptions=true.
-3. Chạy buildtools/GuildRoute.java bằng JDK 21 với ASM 9, đối số là đường dẫn lớp ModAutoTradeV3.class gốc và tệp đầu ra riêng. Bước này kiểm tra SHA-256 đầu vào và giữ các kiểm tra quyền gốc. Cần quy trình đóng gói được nhà phát triển hỗ trợ cho mod-auto-dibuon.bin.
+3. Chạy buildtools/GuildRoute.java bằng JDK 21 với ASM 9, đối số là đường dẫn lớp ModAutoTradeV3.class gốc và tệp đầu ra riêng. Bước này kiểm tra SHA-256 đầu vào và giữ các kiểm tra quyền gốc. Trong bản nền đã kiểm tra, tên .bin chỉ có trong manifest. Tệp thực trong ZIP là bundles/mod-auto-dibuon.jar và khớp SHA-256 nguồn. Thay riêng lớp V3 trong JAR thử nghiệm, cập nhật kích thước và SHA-256 nguồn trong manifest.
 4. Đã kiểm tra biên dịch C# có cảnh báo, nạp lớp bằng -Xverify:all, 1.440 phút trong ngày và bốn lần chuyển cấu hình ngoại tuyến. Chưa nghiệm thu Windows hoặc máy chủ.
 
 ## Kết quả đối chiếu Launcher V7.20
@@ -53,3 +53,17 @@ Chạy buildtools/GuildSelection.java bằng JDK 21 và ASM 9 với lớp TabSho
 Ứng viên chờ thấy thao tác thủ công trên dòng hành trang 238, rồi thấy Voi Vàng đúng chủ trong 15 giây. Sau đó cần thao tác trên dòng 4653 ở tab mua 1 và thông báo mới chứa “hành trang đầy” hoặc “đã đầy” trong 10 giây. Khoảng 10 giây này chỉ giới hạn tuổi thông báo, không đọc vàng hay đổi map. ID tab 1 dựa trên JAR tham khảo. Chưa xác nhận giao diện NPC thực tế dùng đúng tab, dạng thông báo hoặc đường gọi này. Khi không khớp thì giữ tại NPC. Không coi mốc thời gian là xác nhận giao dịch.
 
 Đã sửa điểm quan sát từ hàm (int, Object) sang (int, int). Cả ba vị trí mua đều đối chiếu ID và số lượng trước khi hàm gốc chạy. Chỉ ghi nhận khi hàm trả về bình thường. Không tự gọi hàm mua. Đã kiểm tra nạp lớp với -Xverify:all. Chưa có xác nhận từ máy chủ hoặc nghiệm thu Windows.
+
+## Bản thử nạp hàng thủ công
+
+SHA-256 của ZIP riêng là `9fbdb775d28dd3eb990a58a40dec1f0760663afb14934550ba22611694318de6`. Kiểm tra CRC 204 tệp, đối chiếu các lớp ứng viên trong core.jar và mod-auto-dibuon.jar. Launcher gốc nạp được lớp giao diện, thông báo và V3 ngoại tuyến. Chưa thử chuyển map, NPC, giao dịch hoặc thú trong game.
+
+GuildSelection nhận thêm cặp đường dẫn lớp thông báo gốc và đầu ra để quan sát phản hồi. Với lệnh Dùng, chỉ ghi nhận sau khi hàm Client tương ứng trả về với ID 238. Hàm trả về không xác nhận thành công trên máy chủ.
+
+Giải nén riêng. Thử một nhân vật Bang chủ trong giờ bang. Tắt tự mua thú và chọn hồi sinh thường nếu không muốn chi ngọc. Bật theo dõi kho rồi áp dụng lại sau đăng nhập. Nên quan sát thủ công trước khi bật tuyến dắt thử nghiệm. Tệp TOAN-GuildWatch.log trong thư mục user.home của Java chỉ ghi thời điểm, mã lớp tạm và loại sự kiện. Giới hạn 1 MiB. Không ghi nội dung thông báo, tài khoản hoặc số dư.
+
+- WATCH_ON xác nhận đã nhận cấu hình theo dõi.
+- SELECT_238 và USE_RETURNED_238 phân biệt chọn thú với hàm Dùng đã trả về.
+- SELECT_4653_TAB_n cho biết số tab thực. BUY_RETURNED_4653 chỉ ghi khi tab 1 và đối chiếu được ID mua cùng số lượng dương.
+- FULL_NOTICE, OUT_OF_STOCK, BUY_REFUSED là phân loại thông báo trong 15 giây sau thao tác. Chưa chứng minh quan hệ với giao dịch cụ thể.
+- Để thử dắt, bật tuyến bang và áp dụng sau đăng nhập trước khi thả voi, khi chưa có chuyến hoạt động. Bán thủ công. Không cài đè lên bản đang chạy.
