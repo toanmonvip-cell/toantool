@@ -86,3 +86,12 @@ TOAN_GuildV3_Scan_TEST.zip · SHA-256 `7f04d583d550de648a71debd2b07a19a63a28a96c
 - Sau ALIVE_SCAN_ESCORT, quét như khi chuyển map. Nếu mất dấu sau chuyển map, đợi ít nhất 2 giây rồi gọi hàm quay map của V3 về nơi đã thấy thú. Nếu mất dấu ngay trên cùng map, đợi thêm điều kiện 60 vòng quét. RETURN_FOR_ESCORT ghi nhận lệnh quay lại. OWNED_ESCORT_FOUND ghi nhận tìm được thú. Không mua thay thế.
 - Kết nối lại trong cùng phiên chạy cần áp dụng lại Buôn bang trong 5 phút kể từ lần thấy thú cuối, cùng nhân vật và hai chỉ số cấu hình của TradeSupport. Không lưu quyền chi ngọc. Nếu không khớp, dừng chờ. Tắt tuyến bang xóa dấu chuyến. Không hỗ trợ khôi phục sau khi đóng tab.
 - Đã kiểm tra biên dịch Java 8, nạp lớp ngoại tuyến, CRC 204 tệp. Chưa nghiệm thu Windows. Thử đổi map, chết rồi sống lại, kết nối lại và kiểm tra khi có nhiều thú cùng khu. Đối chiếu chủ, hàng và số lần trừ ngọc bằng tài khoản thử.
+
+## Arrival TEST
+
+SHA-256 của TOAN_GuildV3_Arrival_TEST.zip trước mã hóa `656142aae187bce633632fc2a99adbfb5985f66c565becac6e9a65985e27f890`.
+
+- Dùng voi, mua và bán vẫn thủ công. Mở theo dõi và áp dụng Buôn bang sau đăng nhập, trước khi thả. Trong khung giờ 10–16 giờ Việt Nam, tại NPC map 52, dùng voi rồi chờ OWNED_238_SPAWNED trước khi mua. NATIVE_ACTION ghi mã nút và ID vật phẩm. BUY_RETURNED_4653 chỉ cho biết hàm mua đã trả về.
+- Theo dõi hai điểm ghi thông báo nhận chuỗi, kể cả khi tắt ghi log. Trong 10 giây sau thao tác mua, ghi nhận tín hiệu đầy mới, kể cả khi nội dung lặp. Phản hồi từ chối hoặc hết hàng chặn chuyển pha cho lượt mua đó. Liên hệ theo thời gian và trạng thái, chưa có mã giao dịch từ máy chủ.
+- HANDOFF_4653_TO_V3 đánh dấu bắt đầu dắt. Tại map 8 dùng TradeEscort.saleX/Y và hàm di chuyển V3, chờ voi tối đa hai giây rồi quay đón nếu thấy voi ở xa. AT_SALE_WITH_ESCORT chỉ cho biết nhân vật trong khoảng 15 đơn vị tới điểm bán và thú trong khoảng 60 đơn vị tới nhân vật. Cần xác minh tọa độ với NPC bang trên Windows.
+- Dừng tại điểm bán. Sau khi tự bán thành công, tắt tuyến và áp dụng rồi bật lại và áp dụng để bắt đầu chuyến khác. Không tự xác định bán thành công khi thú biến mất. Không có giao dịch thử trên máy chủ. Không đổi hồi sinh hoặc các cấu hình Xiang cũ.

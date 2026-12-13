@@ -79,7 +79,7 @@ public final class GuildSelection implements Opcodes {
         reader.accept(new ClassVisitor(ASM9, writer) {
             public MethodVisitor visitMethod(int a, String n, String d, String s, String[] x) {
                 MethodVisitor out = super.visitMethod(a,n,d,s,x);
-                if (n.equals("<clinit>")) return out;
+                if (!d.equals("(Ljava/lang/String;)V") && !d.equals("(Ljava/lang/String;)Z")) return out;
                 return new MethodVisitor(ASM9,out) {
                     public void visitFieldInsn(int op, String owner, String name, String type) {
                         boolean match = op == PUTSTATIC && owner.equals(reader.getClassName())
@@ -95,7 +95,7 @@ public final class GuildSelection implements Opcodes {
                 };
             }
         },0);
-        if (count[0] != 4) throw new IllegalStateException("Notice sites " + count[0]);
+        if (count[0] != 2) throw new IllegalStateException("Notice sites " + count[0]);
         Files.write(output, writer.toByteArray());
     }
 }

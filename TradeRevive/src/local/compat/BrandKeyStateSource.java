@@ -148,7 +148,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         final Object token, player, map;
         final int zone, id;
         final long time;
-        final String notice;
+        // 0 pending, 1 fresh full notice, -1 rejected. Never reuse an old HUD string.
+        volatile int cargoReply;
         boolean current() {
             return token != null && token == (guildRoute ? routeReceipt : guildFrame)
                 && player != null && player == i1liIIii1IlIl1illlIIilIl.i1iiIi11IIilI1IiiIl11
@@ -162,7 +163,6 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
             zone = lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I;
             time = System.nanoTime();
-            notice = foldTradeText(mod.liliIl1li11l1IIilIlI1l1l.i1IIIIll1i1I1Iii1i);
         }
     }
     private static volatile Selection selection;
@@ -185,14 +185,22 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     }
 
     public static void observeGuildNotice(String text) {
-        Selection row = watched;
-        if (row == null || guildFrame == null || text == null || text.isEmpty()) return;
+        Selection row = guildRoute ? selection : watched;
+        if (row == null || text == null || text.isEmpty()) return;
         try {
             if (!row.current() || System.nanoTime() - row.time > TimeUnit.SECONDS.toNanos(15)) {
                 if (watched == row) watched = null;
                 return;
             }
             String value = foldTradeText(text);
+            if (guildRoute && row.id == BLACK_PEARL && row == selection
+                    && System.nanoTime() - row.time <= TimeUnit.SECONDS.toNanos(10)) {
+                if (value.contains("het hang") || value.contains("khong the mua")
+                        || value.contains("khong du") || value.contains("chua day")
+                        || value.contains("mua that bai")) row.cargoReply = -1;
+                else if (row.cargoReply == 0 && fullCargoNotice(value)) row.cargoReply = 1;
+            }
+            if (guildFrame == null) return;
             if (value.contains("het hang")) traceGuild("OUT_OF_STOCK");
             else if (value.contains("khong the mua")) traceGuild("BUY_REFUSED");
             else if (fullCargoNotice(value)) traceGuild("FULL_NOTICE");
@@ -252,6 +260,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             if (bag && id == ELEPHANT_USE) traceGuild("SELECT_238");
             if (!bag && id == BLACK_PEARL) traceGuild("SELECT_4653_TAB_" + tab);
             if (command == 6 ? !bag || id != ELEPHANT_USE : bag || tab != 1 || id != BLACK_PEARL) return;
+            traceGuild("NATIVE_ACTION_" + command + "_ITEM_" + id);
             if (row != list.IIlIiIliiiillIi1lilii1lill1I(index)) return;
             Selection observed = new Selection(token, id);
             if (observed.current()) pendingRow.set(observed);
@@ -265,7 +274,6 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     private l1l11llilI1lllIi11 loadingPet;
     private int loadingId, loadingZone;
     private boolean witnessedEmpty, escortStarted;
-    private String previousNotice;
 
     private static String foldTradeText(String value) {
         if (value == null) return "";
@@ -300,6 +308,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         final int actor, kind;
         final long slotKey;
         int last, previous = -1;
+        volatile boolean saleReady;
         long seen = System.nanoTime();
         Trip(String name, int actor, long slotKey, int kind, int map) {
             this.name = name;
@@ -364,6 +373,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (map != scannedMap) {
             ModAutoTrade.iIililIIl1iIli();
             scannedMap = map;
+            fetching = false;
+            waitingAtSale = 0;
             misses = 0;
             missingSince = System.nanoTime();
         }
@@ -376,7 +387,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 return 0;
             }
             if (misses++ == 0) missingSince = now;
-            if (map == 8 || now - missingSince < TimeUnit.SECONDS.toNanos(2)) return 0;
+            if (now - missingSince < TimeUnit.SECONDS.toNanos(2)) return 0;
             if (!returning && map == t.last && misses < 60) return 0;
             int target = map == t.last ? t.previous : t.last;
             if (returning && map == recoveryGoal) return 0;
@@ -394,15 +405,48 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         t.seen = now;
         loadingPet = pet;
         loadingId = pet.IiIll1ii1lIll1i;
-        if (map == 8) { trip = null; guildSighting = null; return 0; }
+
         if (phase == 0) return 3;
         rememberElephant(pet, map, token);
-        return 4;
+        return map == 8 ? approachSale(pet, now) : 4;
     }
     private int recoveryGoal = -1;
+    private long waitingAtSale;
+    private boolean fetching;
+    private static final ThreadLocal<int[]> saleTarget = new ThreadLocal<int[]>();
+
+    public static int[] takeSaleTarget() {
+        int[] point = saleTarget.get();
+        saleTarget.remove();
+        return point;
+    }
+
+    // Mirror V3 positioning only. Loss of an entity is not a sale receipt.
+    private int approachSale(l1l11llilI1lllIi11 pet, long now) {
+        int x = TradeEscort.saleX(), y = TradeEscort.saleY();
+        int px = player.l1IilIi1ilil1lli1I1lii1Ill, py = player.l11iliIII1ii1lilI1IlIl;
+        int vx = pet.l1IilIi1ilil1lli1I1lii1Ill, vy = pet.l11iliIII1ii1lilI1IlIl;
+        if (x <= 0 || y <= 0 || vx < 0 || vy < 0 || px < 0 || py < 0) return 0;
+        int gap = Math.abs(px - vx) + Math.abs(py - vy);
+        if (gap <= 60) fetching = false;
+        if (!fetching && Math.abs(px - x) + Math.abs(py - y) <= 15) {
+            if (gap <= 60) {
+                active.saleReady = true;
+                guildSighting = null;
+                traceGuild("AT_SALE_WITH_ESCORT");
+                return 0;
+            }
+            if (waitingAtSale == 0) waitingAtSale = now;
+            if (now - waitingAtSale < TimeUnit.SECONDS.toNanos(2)) return 0;
+            fetching = true;
+        }
+        waitingAtSale = 0;
+        saleTarget.set(fetching ? new int[]{vx, vy} : new int[]{x, y});
+        return 7;
+    }
 
     // 0 stops travel, 1/2 use native routing, 3 starts phase 2 once,
-    // 4 runs the existing V3 escort, 6 returns to a previously verified map. Never invoke the regular shop or sale.
+    // 4 runs the V3 escort, 6 returns to a verified map, 7 approaches the sale NPC.
     synchronized int guildDestination() {
         Object token = routeReceipt;
         try {
@@ -413,7 +457,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                     || player.IlIIl1I1IIIililIil1iiI == 4 || player.ilIII1111l1i1liIil11 <= 0) return 0;
             lilIl1i1l1I1Iili map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
             if (map == null || token != routeReceipt || !guildRoute) return 0;
+            Trip pending = trip;
+            if (pending != null && pending.saleReady) return 0;
             if (loadingToken != token) {
+                fetching = false;
+                waitingAtSale = 0;
                 guildSighting = null;
                 loadingToken = token;
                 witnessedEmpty = escortStarted = useSelected = false;
@@ -454,43 +502,49 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 }
                 if (event.id == BLACK_PEARL && pet != null && pet == loadingPet && event.time - petAt > 0) {
                     buyAt = event.time;
-                    previousNotice = event.notice;
                 }
             }
             if (useSelected && loadingPet == null && (zone != loadingZone || event != consumed
                     || now - useAt > TimeUnit.SECONDS.toNanos(15))) useSelected = false;
             if (pet == null) {
-                witnessedEmpty = loadingPet == null && zone >= 0;
+                // A short visibility gap during loading must not erase a
+                // verified use or authorize a second one.
+                if (loadingPet != null) return 0;
+                witnessedEmpty = zone >= 0;
                 loadingZone = zone;
                 return 0;
             }
-            if (!useSelected || !witnessedEmpty || zone != loadingZone || !elephant(pet)) {
+            if (!useSelected || !witnessedEmpty || zone != loadingZone) {
                 witnessedEmpty = false;
                 return 0;
             }
-            String notice = foldTradeText(mod.liliIl1li11l1IIilIlI1l1l.i1IIIIll1i1I1Iii1i);
             if (loadingPet == null) {
+                // Owner and type can arrive a tick after the spawn. Wait for
+                // the full native record without consuming another elephant.
+                if (!elephant(pet) || !owned(pet) || kind(pet) < 0) return 0;
                 petAt = now;
                 loadingPet = pet;
                 loadingId = pet.IiIll1ii1lIll1i;
-                previousNotice = notice;
+                traceGuild("OWNED_238_SPAWNED");
                 return 0;
             }
             if (pet != loadingPet || pet.IiIll1ii1lIll1i != loadingId) {
                 witnessedEmpty = false;
                 return 0;
             }
-            if (notice.equals(previousNotice)) return 0;
-            previousNotice = notice;
             if (event == null || event != consumed || event != selection || event.id != BLACK_PEARL
                     || buyAt == 0 || buyAt != event.time || now - buyAt > TimeUnit.SECONDS.toNanos(10)
-                    || notice.equals(event.notice) || !fullCargoNotice(notice)
+                    || !event.current() || event.cargoReply != 1
                     || mod.liliIl1li11l1IIilIlI1l1l.l1lli1lIliIiiiIliIilII
                     || token != routeReceipt || !sameSession()) return 0;
             long slot = slotKey();
-            if (!owned(pet) || kind(pet) < 0 || token != routeReceipt) return 0;
+            if (!owned(pet) || kind(pet) < 0 || token != routeReceipt || event != selection
+                    || event.cargoReply != 1 || !event.current() || !sameSession()
+                    || player.ilIII1111l1i1liIil11 <= 0 || player.IlIIl1I1IIIililIil1iiI == 4
+                    || activeTradeLeaseId() == 0) return 0;
             trip = active = new Trip(player.lil11iIIiII111l1iI1ili1I,
                 player.IiIll1ii1lIll1i, slot, kind(pet), 52);
+            traceGuild("HANDOFF_4653_TO_V3");
             scannedMap = 52;
             returning = false;
             misses = 0;
