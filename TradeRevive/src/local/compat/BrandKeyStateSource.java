@@ -201,7 +201,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         lastEscortLeaseId = 0;
     }
 
-    @Override public synchronized State current() {
+    @Override public synchronized State current() { return sample(true); }
+
+    synchronized State currentWithoutWallet() { return sample(false); }
+
+    private State sample(boolean readWallet) {
         if (Thread.currentThread() != thread) return null;
         long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         if (invalid || !sameSession()) return retire(now);
@@ -232,7 +236,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             mode = configuredMode();
             enabled = owner != Owner.NONE && LoginCodec.automationEnabled();
         }
-        long displayed = player.I1lIl1l11lilIll111I11IIiIi;
+        long displayed = readWallet ? player.I1lIl1l11lilIll111I11IIiIi : -1L;
         int status = player.IlIIl1I1IIIililIil1iiI;
         boolean dead = status == 4;
         boolean hasHealth = player.ilIII1111l1i1liIil11 > 0;

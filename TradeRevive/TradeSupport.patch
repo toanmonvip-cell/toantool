@@ -1,0 +1,62 @@
+--- a/local/compat/TradeSupport.java
++++ b/local/compat/TradeSupport.java
+@@ -176,2 +176,59 @@
++    // Read-only, under the existing synchronized beforeTick lock.
++    private static BrandKeyStateSource gemSource;
++    private static long gemDeath, gemStart, gemLease;
++    private static GemReviveFlow.Mode gemMode;
++    private static boolean gemReady, gemDialogSeen;
++
++    private static void resetGemObservation() {
++        if (gemSource != null) gemSource.close();
++        gemSource = null;
++        gemDeath = 0;
++        gemMode = null;
++    }
++
++    private static void observeGemRevive() throws NoSuchFieldException {
++        if (gemSource == null) gemSource = BrandKeyStateSource.bind();
++        if (gemSource == null) return;
++        TradeGemHooks.State s = gemSource.currentWithoutWallet();
++        if (s == null || !s.connected) {
++            resetGemObservation();
++            return;
++        }
++        if (!s.known || !s.enabled || s.owner != TradeGemHooks.Owner.TRADE_V3
++                || s.tradeV3LeaseId == 0 || !s.dead || s.deathId <= 0) {
++            if (gemDeath != 0 && gemMode != null && s.known && !s.dead)
++                System.out.println("[TOAN-GEM] ALIVE, trip unverified");
++            if (s.known && !s.dead) gemDeath = 0;
++            else if (s.dead && s.deathId > 0) gemDeath = s.deathId;
++            gemMode = null;
++            return;
++        }
++        GemReviveFlow.Mode requested = BrandKeyStateSource.configuredMode();
++        if (gemDeath != s.deathId) {
++            gemDeath = s.deathId;
++            gemStart = s.nowMs;
++            gemLease = s.tradeV3LeaseId;
++            gemMode = requested;
++            gemReady = gemDialogSeen = false;
++            System.out.println("[TOAN-GEM] DEAD mode=" + requested + " farm=" + s.farmRevive);
++        }
++        if (gemLease != s.tradeV3LeaseId || gemMode != requested) gemMode = null;
++        long elapsed = s.nowMs - gemStart;
++        if (!gemReady && gemMode != null && gemMode != GemReviveFlow.Mode.LEGACY
++                && elapsed >= GemReviveFlow.delayMillis(gemMode)) {
++            gemReady = true;
++            System.out.println("[TOAN-GEM] DELAY elapsedMs=" + elapsed);
++        }
++        if (gemMode != null && !gemDialogSeen && IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding.inspect() != null) {
++            gemDialogSeen = true;
++            System.out.println("[TOAN-GEM] DIALOG elapsedMs=" + elapsed);
++        }
++    }
++
+     public static synchronized boolean beforeTick() {
++        try {
++            observeGemRevive();
++        } catch (Exception | LinkageError unavailable) {
++            resetGemObservation();
++        }
+         try {

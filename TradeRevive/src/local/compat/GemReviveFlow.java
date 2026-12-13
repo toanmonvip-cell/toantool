@@ -7,6 +7,12 @@ import java.util.Locale;
 public final class GemReviveFlow {
     public enum Mode { LEGACY, GEM_1, GEM_5, GEM_10 }
     public enum Action { LEGACY, HOLD, OPEN_REVIVE, CONFIRM_GEM, RESUME_LEGACY }
+    static long delayMillis(Mode mode) {
+        if (mode == Mode.GEM_1) return 1000L;
+        if (mode == Mode.GEM_5) return 5000L;
+        if (mode == Mode.GEM_10) return 10000L;
+        throw new IllegalArgumentException("Expected gem mode");
+    }
     private enum Phase { IDLE, DELAY, WAIT_DIALOG, SENT, BLOCKED }
     private Phase phase = Phase.IDLE;
     private long started;
@@ -41,7 +47,7 @@ public final class GemReviveFlow {
         }
         if (!ownedDeath) {
             ownedDeath = true; phase = Phase.DELAY; started = nowMs;
-            delay = mode == Mode.GEM_1 ? 1000 : mode == Mode.GEM_5 ? 5000 : 10000;
+            delay = delayMillis(mode);
         }
         if (phase == Phase.SENT || phase == Phase.BLOCKED) return Action.HOLD;
         if (gems < 2) { phase = Phase.BLOCKED; return Action.HOLD; }
