@@ -27,7 +27,7 @@ public final class GemReviveFlowTest {
         eq(H,a.tick(2001,m,true,false,false,false,0,null,true,true)); eq(H,t(a,2002,m,true,2,D));
         eq(H,t(a,2003,GemReviveFlow.Mode.LEGACY,true,2,D)); eq(R,t(a,2004,m,false,0,null));
         eq(L,a.tick(3000,m,false,true,true,true,2,D,true,true));
-        eq(H,t(a,3001,m,true,1,D)); eq(H,t(a,4001,m,true,100,D)); eq(R,t(a,4002,m,false,0,null));
+        eq(H,t(a,3001,m,true,-1,D)); eq(C,t(a,4001,m,true,-1,D)); eq(R,t(a,4002,m,false,0,null));
         eq(H,t(a,5000,m,true,2,null)); eq(O,t(a,6000,m,true,2,null)); eq(H,t(a,21000,m,true,2,D)); eq(H,t(a,22000,m,true,2,D)); eq(R,t(a,22001,m,false,0,null));
         eq(H,t(a,23000,m,true,2,D)); eq(H,a.tick(24000,m,true,true,true,true,2,D,true,false)); eq(C,t(a,24001,m,true,2,D)); a.actionFailed(); eq(H,t(a,24002,m,true,2,D)); eq(R,t(a,24003,m,false,0,null));
         eq(H,t(a,25000,m,true,2,"Bạn muốn hồi sinh tại chỗ mất 20 ngọc?")); eq(H,t(a,26000,m,true,2,"Bạn muốn hồi sinh tại chỗ mất 20 ngọc?")); eq(R,t(a,26001,m,false,0,null));

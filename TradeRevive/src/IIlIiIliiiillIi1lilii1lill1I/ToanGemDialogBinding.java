@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /** Candidate bound to real V7.20 UI classes, not installed in Runtime.dat.
  * Call only on the original serialized game UI tick. No network command construction.
- * Caller must independently verify trade mode, death identity and sufficient gems.
+ * Caller must independently verify trade mode, death identity and exclusive revive ownership.
  */
 public final class ToanGemDialogBinding {
     private static final String EXPECTED = "bạn muốn hồi sinh tại chỗ mất 2 ngọc?";
@@ -14,6 +14,26 @@ public final class ToanGemDialogBinding {
         return s == null ? "" : Normalizer.normalize(s, Normalizer.Form.NFC)
             .trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
+    // Resolve the actual death-screen command. The screen accessor creates a
+    // screen on a miss, so use only the already displayed instance.
+    private static I1IlllilIIiIIII1l1i11i1 reviveButton(i1i11I1iil1lIl player) {
+        i1liIIii1IlIl1illlIIilIl screen = IIIiilililIilIli.llil11il1iII1lI;
+        I1IlllilIIiIIII1l1i11i1 button = i1i11I1iil1lIl.i1liIIii1IlIl1illlIIilIl;
+        if (player == null || player != i1liIIii1IlIl1illlIIilIl.i1iiIi11IIilI1IiiIl11
+                || player.IlIIl1I1IIIililIil1iiI != 4 || player.ilIII1111l1i1liIil11 > 0
+                || screen == null || screen != IIIiilililIilIli.IIlIiIliiiillIi1lilii1lill1I
+                || button == null || !clearForNewDialog()
+                || (screen.IIlIiIliiiillIi1lilii1lill1I != button && screen.llil11il1iII1lI != button)
+                || button.IliIl1i11Ilii1li1II1iIl != player || button.llil11il1iII1lI != null
+                || button.lIlIIIIIiiiiII1l1l1iII1l1 != 1
+                || !"hồi sinh".equals(norm(button.IIlIiIliiiillIi1lilii1lill1I))) return null;
+        return button;
+    }
+
+    public static boolean hasReviveButton(i1i11I1iil1lIl player) {
+        return reviveButton(player) != null;
+    }
+
     public static final class Selection {
         private final I11I11lI11liliIli1 dialog;
         private final I1IlllilIIiIIII1l1i11i1 ok, cancel;

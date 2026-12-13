@@ -69,7 +69,7 @@ public final class TradeGemHooks {
         }
         boolean selected() {return owner!=null && owner!=Owner.NONE && mode!=null && mode!=GemReviveFlow.Mode.LEGACY;}
         boolean ready() {return connected&&known;}
-        boolean eligible() {return selected()&&enabled&&ready()&&dead&&deathId>0&&gems>=2;}
+        boolean eligible() {return selected()&&enabled&&ready()&&dead&&deathId>0;}
     }
     interface DialogPort { boolean clear(); Object inspect(); boolean confirm(Object selected); }
     private static final String TEXT="Bạn muốn hồi sinh tại chỗ mất 2 ngọc?";
@@ -98,7 +98,7 @@ public final class TradeGemHooks {
         if(source==null||dialog==null)throw new IllegalArgumentException();
         // Observation cannot establish spending authority or suppress legacy actions.
         if (source instanceof BrandKeyStateSource)
-            throw new IllegalArgumentException("Brand Key balance and dialog origin unverified");
+            throw new IllegalArgumentException("Session consent and dialog origin unverified");
         this.source=source;this.dialog=dialog;this.thread=Thread.currentThread();
     }
     /** true = skip only legacy revive branch for this tick, not an instruction to restart trade. */

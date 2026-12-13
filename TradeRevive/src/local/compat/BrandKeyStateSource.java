@@ -203,6 +203,11 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
 
     @Override public synchronized State current() { return sample(true); }
 
+    synchronized boolean hasReviveButton() {
+        return !invalid && Thread.currentThread() == thread && sameSession()
+            && IIlIiIliiiillIi1lilii1lill1I.ToanGemDialogBinding.hasReviveButton(player);
+    }
+
     synchronized State currentWithoutWallet() { return sample(false); }
 
     private State sample(boolean readWallet) {

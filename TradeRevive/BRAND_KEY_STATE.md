@@ -132,3 +132,13 @@ Hai cấu hình x86 của project riêng biên dịch thành công, mỗi cấu 
 TradeSupport.patch áp dụng vào nguồn TradeSupport.java phục hồi của core.jar. Biên dịch cùng TradeRevive/src. ModAutoTradeV3 gọi TradeSupport.beforeTick ngay đầu nhịp. Phần bổ sung chạy trước sample và replacementTick, không trả lệnh cho game. Nó đọc trạng thái bằng currentWithoutWallet, ghi ra stdout với tiền tố [TOAN-GEM] khi quan sát lần chết, hết thời gian theo nhãn cấu hình Ngọc, nhận ra hộp thoại gốc có giá 2 ngọc hoặc thấy sống lại. Khi cấu hình là LEGACY không suy ra chế độ Ngọc từ số giây. Không gắn quyền thanh toán cho nhãn cấu hình.
 
 Chỉ thử trong môi trường phát triển cho phép nạp core.jar và có một phiên mỗi bộ nạp lớp. Chưa kiểm chứng nhiều tab dùng chung JVM, chưa kiểm chứng bản dịch ngược tương đương với TradeSupport gốc. Không cài đè vào bản đang chạy. Chưa đóng gói Runtime.dat, chưa thử đăng nhập Windows, chưa tự mở hoặc xác nhận hộp thoại. Hành vi Farm và thay thú nguyên bản vẫn có thể diễn ra.
+
+### Đối chiếu nút gốc trong bản thử AppManager
+
+Hai ảnh thử thủ công xác nhận hộp thoại hỏi 2 ngọc có thể xuất hiện với các thông báo nền khác nhau. Không dùng thông báo nền hoặc số dư để quyết định. Tham số gems cũ được giữ để tương thích và bị bỏ qua khi điều phối. Các yêu cầu cũ về đọc số dư trước khi hồi sinh trong tài liệu này đã được thay thế. Game quyết định điều kiện thanh toán.
+
+Trong V7.20, hàm tạo nhân vật gán nút Hồi sinh tại 103. Nhánh chết gắn nút vào màn hình tại 1341 hoặc 1389, tùy bố cục. ToanGemDialogBinding.hasReviveButton kiểm tra màn hình hiện hành, đúng đối tượng nhân vật, trạng thái chết, HP, nút, nhãn, lệnh 1 và chủ callback. Không gọi hàm tạo màn hình. Không coi việc quan sát nút là bằng chứng nút đã được bấm.
+
+TradeSupport.beforeTick ghi NATIVE_BUTTON, DELAY, DIALOG và CLOSED cho lựa chọn Ngọc. CLOSED không xác nhận thành công. Không gửi lại. Chỉ ghi ALIVE sau khi thấy nhân vật sống. Bộ đọc từ chối cấp quyền chi dựa riêng vào LoginCodec.current. Cần chứng minh thao tác mở không ghi nợ trực tiếp, phân biệt phản hồi cũ sau đổi phiên và điều phối với nhánh hồi sinh chung của Farm trước khi cho phép tự động. Chưa thay ModAutoFarm, ModAutoTradeV3 hay Auto Dắt Thú.
+
+Đã kiểm tra 20 lớp và nạp Runtime.dat thử qua Launcher.jar gốc, đối chiếu 8 bản ghi cấu hình AppManager đã xuất trên hai bộ nạp tách biệt. Chưa nghiệm thu Windows hoặc gọi giao dịch thật.

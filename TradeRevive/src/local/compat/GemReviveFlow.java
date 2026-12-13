@@ -25,7 +25,7 @@ public final class GemReviveFlow {
      * nowMs must be monotonic. alive/dead must be authoritative, not inferred from disconnect.
      * A true canOpen/canConfirm means the integration verified the original game callback,
      * including dialog identity and that the exact enabled button is OK, in the current tick.
-     * gems = -1 if unknown; do not authorize a purchase from an unknown balance.
+     * The legacy gems argument is ignored. The game decides payment eligibility.
      * Caller must revalidate conditions immediately before invoking the native callback.
      */
     public Action tick(long nowMs, Mode mode, boolean trading, boolean connected,
@@ -50,7 +50,6 @@ public final class GemReviveFlow {
             delay = delayMillis(mode);
         }
         if (phase == Phase.SENT || phase == Phase.BLOCKED) return Action.HOLD;
-        if (gems < 2) { phase = Phase.BLOCKED; return Action.HOLD; }
         if (nowMs - started < delay) return Action.HOLD;
         if (phase == Phase.WAIT_DIALOG && nowMs - opened >= DIALOG_TIMEOUT) {
             phase = Phase.BLOCKED; return Action.HOLD;
