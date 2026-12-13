@@ -67,3 +67,13 @@ Giải nén riêng. Thử một nhân vật Bang chủ trong giờ bang. Tắt t
 - SELECT_4653_TAB_n cho biết số tab thực. BUY_RETURNED_4653 chỉ ghi khi tab 1 và đối chiếu được ID mua cùng số lượng dương.
 - FULL_NOTICE, OUT_OF_STOCK, BUY_REFUSED là phân loại thông báo trong 15 giây sau thao tác. Chưa chứng minh quan hệ với giao dịch cụ thể.
 - Để thử dắt, bật tuyến bang và áp dụng sau đăng nhập trước khi thả voi, khi chưa có chuyến hoạt động. Bán thủ công. Không cài đè lên bản đang chạy.
+
+## Hồi sinh khi mất dấu Voi Vàng
+
+Bản TOAN_GuildV3_Revive_TEST.zip có SHA-256 `d49d6600a7fd57dfe495e988ce8ae10aebba960483a49c830de605176499b437`. Chỉ thay lớp BrandKeyStateSource trong core.jar so với bản thử thủ công, cùng các tệp kiểm tra toàn vẹn liên quan.
+
+- Chỉ áp dụng cho chuyến bang đã chuyển sang pha dắt V3. Bản thử dừng ở map bán, chưa xác nhận hồi sinh trong pha bán. Vẫn thả voi và mua bán thủ công.
+- V3 ghi nhận voi khi nhân vật còn sống. Chấp nhận lần thấy gần nhất tối đa 2 giây trước khi xác định chết. Mốc này không cộng vào thời gian chờ. Khi chưa thấy lại voi, vẫn có thể xác nhận tiêu 2 ngọc nếu không có dấu hiệu mâu thuẫn và phiên, quyền điều khiển, map, khu, lựa chọn Ngọc và chuyến vẫn hợp lệ. Thú có thể đã mất thật. Không có hạn mức chi theo ngày.
+- Khi sống lại, chỉ tiếp tục khi tìm thấy đúng voi. Nếu Client dựng lại đối tượng, phải khớp ID, lớp, nhãn, tên chủ và nhân vật, đối tượng cũ đã rời bản đồ. Nếu không xác minh được, dừng chờ và kiểm tra thủ công.
+- Khi bật theo dõi, DEATH_ESCORT_PINNED ghi nhận đã giữ thông tin chuyến. DEATH_NO_RECENT_ESCORT báo thiếu bằng chứng. REVIVE_OK_CALLED chỉ chứng minh gọi OK. ALIVE_WAITING_FOR_ELEPHANT và ALIVE_ESCORT_RESTORED phân biệt chờ voi với đã xác nhận lại voi.
+- Chưa nghiệm thu bằng tài khoản game. Kiểm tra với một tab thử, đối chiếu chi phí và xác nhận chỉ có một OK cho mỗi lần chết. Không bấm đồng thời trong lúc chờ.

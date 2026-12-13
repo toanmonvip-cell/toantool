@@ -305,6 +305,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             lilIl1i1l1I1Iili map = IIIiilililIilIli.IIIiiiiliIl1Iiiii11;
             if (map == null || token != routeReceipt || !guildRoute) return 0;
             if (loadingToken != token) {
+                guildSighting = null;
                 loadingToken = token;
                 witnessedEmpty = escortStarted = useSelected = false;
                 consumed = selection;
@@ -316,6 +317,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             if (escortStarted) {
                 if (phase != 2 || !elephant(pet) || pet.IiIll1ii1lIll1i != loadingId
                         || map.IliIl1i11Ilii1li1II1iIl == 8) return 0;
+                rememberElephant(pet, map.IliIl1i11Ilii1li1II1iIl, token);
                 return 4;
             }
             if (phase != 0) return 0;
@@ -564,6 +566,9 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     // hold a newer login's settings when an old logout callback arrives.
     @Override public synchronized void close() {
         invalid = true;
+        guildSighting = null;
+        sightedPet = null;
+        releaseEscort();
         clearReviveBinding();
         sawAlive = wasDead = false;
         lastLivingEscort = waitingForEscort = null;
@@ -623,6 +628,98 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         return holdingItems ? Math.min(deathStartMs, observedMs) : observedMs;
     }
 
+    // The V3 escort tracker may clear before the first stable death sample.
+    // Never extend this observation while the player or the pet is absent.
+    private static final long GUILD_SIGHTING_MS = 2000L;
+    private Escort guildSighting;
+    private long sightingLease;
+    private Object sightingToken, pinnedGuildToken;
+    private l1l11llilI1lllIi11 sightedPet;
+    private boolean waitingLogged;
+    private String sightedOwner;
+
+    private static String petOwner(l1l11llilI1lllIi11 pet) {
+        String owner = pet.lIlI11lIIl1ll1II1IIill();
+        return owner == null ? "" : owner.trim();
+    }
+
+    private void rememberElephant(l1l11llilI1lllIi11 pet, int map, Object token) {
+        long lease = activeTradeLeaseId();
+        int zone = lilIl1i1l1I1Iili.lIIi1iii1l1l1I11I;
+        if (zone < 0 || map < 0 || lease == 0 || token != routeReceipt || !sameSession()
+                || player.ilIII1111l1i1liIil11 <= 0 || player.IlIIl1I1IIIililIil1iiI == 4) return;
+        long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        Escort seen = new Escort(loadingId, map, zone, 2, now);
+        if (!sameEscortContext(seen, 2)) return;
+        sightedOwner = petOwner(pet);
+        sightingLease = lease;
+        sightingToken = token;
+        sightedPet = pet;
+        guildSighting = seen;
+    }
+
+    private boolean pinGuildDeath(State s) {
+        Escort seen = guildSighting;
+        guildSighting = null; // One observation cannot authorize a second death.
+        if (!escortStarted || seen == null || sightedPet == null || loadingToken == null
+                || sightingToken != loadingToken || loadingToken != routeReceipt
+                || s.tradeV3LeaseId != sightingLease || s.tradeV3Phase != 2
+                || seen.entityId != loadingId || !sameEscortContext(seen, 2)
+                || s.nowMs < seen.observedAtMs || s.nowMs - seen.observedAtMs > GUILD_SIGHTING_MS
+                || (s.escortBeforeDeath != null && s.escortBeforeDeath.entityId != loadingId)) return false;
+        pinnedGuildToken = sightingToken;
+        pinnedEscort = seen;
+        pinnedPet = sightedPet;
+        waitingLogged = false;
+        traceGuild("DEATH_ESCORT_PINNED");
+        return true;
+    }
+
+    private boolean guildPetMatches(boolean allowMissing) {
+        if (!guildRoute || !escortStarted || pinnedGuildToken == null
+                || pinnedGuildToken != loadingToken || pinnedGuildToken != routeReceipt
+                || pinnedEscort == null || pinnedEscort.entityId != loadingId
+                || !sameEscortContext(pinnedEscort, 2)) return false;
+        try {
+            l1l11llilI1lllIi11 current = ModAutoTrade.llIIilIiiiIl1lII11();
+            if (current == null) {
+                // Absence is tolerable during death only. A visible conflict is not.
+                llI1iiIIill1l111iIiI entities = i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+                if (!allowMissing || entities == null || entities.llil11il1iII1lI(pinnedPet) >= 0)
+                    return false;
+                // An entity with the same ID but unknown ownership is a conflict.
+                for (int i = 0; i < entities.llil11il1iII1lI(); i++) {
+                    Object entry = entities.IIlIiIliiiillIi1lilii1lill1I(i);
+                    if (entry instanceof l1l11llilI1lllIi11
+                            && ((l1l11llilI1lllIi11)entry).IiIll1ii1lIll1i == loadingId) return false;
+                }
+                return entities == i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+            }
+            if (!elephant(current) || current.IiIll1ii1lIll1i != loadingId) return false;
+            String owner = petOwner(current);
+            if (!sightedOwner.isEmpty() && !sightedOwner.equalsIgnoreCase(owner)) return false;
+            if (current == pinnedPet) return originalPetPresent();
+            // A rebuilt object may be adopted only after revival. An ID alone
+            // cannot distinguish a new pet from the one that was being led.
+            if (allowMissing || owner.isEmpty() || !owner.equalsIgnoreCase(sightedOwner)
+                    || !owner.equalsIgnoreCase(player.lil11iIIiII111l1iI1ili1I)
+                    || current.getClass() != pinnedPet.getClass()) return false;
+            llI1iiIIill1l111iIiI entities = i1liIIii1IlIl1illlIIilIl.II11IlIiI11i1lillllIllI1I;
+            if (entities == null || entities.llil11il1iII1lI(pinnedPet) >= 0) return false;
+            l1l11llilI1lllIi11 prior = pinnedPet;
+            pinnedPet = current;
+            if (originalPetPresent()) return true;
+            pinnedPet = prior;
+            return false;
+        } catch (RuntimeException | LinkageError unavailable) { return false; }
+    }
+
+    private void releaseEscort() {
+        pinnedPet = null;
+        pinnedEscort = null;
+        pinnedGuildToken = null;
+    }
+
     private boolean openingAttempted, confirmed, cancelled;
     private long openedMs;
     private Escort pinnedEscort;
@@ -650,14 +747,25 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (pinnedEscort == null) return false;
         if (!sameSession() || !LoginCodec.automationEnabled() || configuredMode() == Mode.LEGACY
                 || !ModAutoTradeV3.IIlIiIliiiillIi1lilii1lill1I) {
-            pinnedEscort = null;
+            releaseEscort();
             return false;
         }
         if (!s.known || s.dead || player.ilIII1111l1i1liIil11 <= 0
-                || player.IlIIl1I1IIIililIil1iiI == 4 || !originalPetPresent()
-                || (s.escort != null && observedPet != pinnedPet)) return true;
-        pinnedPet = null;
-        pinnedEscort = null;
+                || player.IlIIl1I1IIIililIil1iiI == 4) return true;
+        if (pinnedGuildToken != null && (!guildRoute || pinnedGuildToken != routeReceipt)) {
+            releaseEscort();
+            return false;
+        }
+        boolean found = pinnedGuildToken == null ? originalPetPresent() : guildPetMatches(false);
+        if (!found || (s.escort != null && observedPet != pinnedPet)) {
+            if (pinnedGuildToken != null && !waitingLogged) {
+                traceGuild("ALIVE_WAITING_FOR_ELEPHANT");
+                waitingLogged = true;
+            }
+            return true;
+        }
+        if (pinnedGuildToken != null) traceGuild("ALIVE_ESCORT_RESTORED");
+        releaseEscort();
         return false;
     }
 
@@ -665,7 +773,9 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         try {
             return !cancelled && s.known && s.dead && s.deathId == episode && episode > 0
                 && wasDead && holdItemRevive() && livingLease == s.tradeV3LeaseId
-                && activeTradeLeaseId() == livingLease && originalPetPresent()
+                && activeTradeLeaseId() == livingLease && pinnedEscort != null
+                && (pinnedGuildToken == null ? !guildRoute && originalPetPresent()
+                    : guildHours(System.currentTimeMillis()) && guildPetMatches(true))
                 && v3Phase.getInt(null) == pinnedEscort.phase
                 && sameEscortContext(pinnedEscort, s.tradeV3Phase);
         } catch (IllegalAccessException unavailable) {
@@ -676,7 +786,13 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     synchronized void reviveTick(State s) {
         if (confirmed || cancelled) return;
         if (!s.dead || !s.known || !s.enabled) { cancelled = true; return; }
-        if (pinnedEscort == null) {
+        if (pinnedEscort == null && guildRoute) {
+            if (!pinGuildDeath(s)) {
+                traceGuild("DEATH_NO_RECENT_ESCORT");
+                cancelled = true;
+                return;
+            }
+        } else if (pinnedEscort == null) {
             pinnedEscort = s.escortBeforeDeath;
             pinnedPet = observedPet;
         }
@@ -700,7 +816,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             }
             if (!stillCurrent(s)) { cancelled = true; return; }
             confirmed = true;
-            ToanGemDialogBinding.confirmIfSame(dialog, true);
+            boolean sent = ToanGemDialogBinding.confirmIfSame(dialog, true);
+            if (pinnedGuildToken != null) traceGuild(sent ? "REVIVE_OK_CALLED" : "REVIVE_OK_SKIPPED");
         } catch (RuntimeException | LinkageError uncertain) {
             cancelled = true;
         }
