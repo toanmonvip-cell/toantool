@@ -900,8 +900,21 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         pinnedGuildToken = null;
     }
 
-    private boolean openingAttempted, confirmed, cancelled;
-    private long openedMs;
+    // The first click uses the configured delay. After OK, wait for actual
+    // life or a new native prompt cycle. Never confirm the old prompt twice.
+    private static final long REVIVE_RETRY_MS = 5000L;
+    private boolean openingAttempted, awaitingLife, cancelled;
+    private long openedMs, retryAtMs;
+
+    private boolean retryDue(long nowMs) {
+        // A lost opening request can also leave the native button visible.
+        // A visible dialog always goes through inspection, never another click.
+        boolean elapsed = awaitingLife ? nowMs >= retryAtMs
+            : openingAttempted && nowMs - openedMs >= REVIVE_RETRY_MS;
+        return elapsed && player.IlIIl1I1IIIililIil1iiI == 4
+            && player.ilIII1111l1i1liIil11 == 0 && ToanGemDialogBinding.clearForNewDialog()
+            && ToanGemDialogBinding.hasReviveButton(player);
+    }
     private Escort pinnedEscort;
     private l1l11llilI1lllIi11 observedPet, pinnedPet;
 
@@ -986,7 +999,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
     }
 
     synchronized void reviveTick(State s) {
-        if (confirmed || cancelled) return;
+        if (cancelled) return;
         if (!s.dead || !s.known || !s.enabled) { cancelled = true; return; }
         if (pinnedEscort == null && guildRoute) {
             if (!pinGuildDeath(s)) {
@@ -1003,6 +1016,13 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         if (!stillCurrent(s)) { reviveEvent("CONTEXT_LOST"); cancelled = true; return; }
         if (!maintainGrant()) { reviveEvent("GRANT_LOST"); cancelled = true; return; }
         try {
+            // Keep the V3 heartbeat above running while the server responds.
+            if (retryDue(s.nowMs)) {
+                reviveEvent(awaitingLife ? "RETRY_DEAD_HP0" : "RETRY_NO_DIALOG");
+                awaitingLife = openingAttempted = false;
+            } else if (awaitingLife) {
+                return;
+            }
             if (!openingAttempted) {
                 // Never adopt a manual or pre-existing prompt.
                 long elapsed = s.nowMs - firstDeathMs(s.nowMs);
@@ -1032,8 +1052,17 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 return;
             }
             if (!stillCurrent(s)) { cancelled = true; return; }
-            confirmed = true;
+            // Latch before calling the native handler, including reentrant ticks.
+            // Anchor the next attempt to the return of OK, never to the death
+            // timestamp. A slow tick must not cause a burst of catch-up clicks.
+            awaitingLife = true;
+            retryAtMs = Long.MAX_VALUE;
             boolean sent = ToanGemDialogBinding.confirmIfSame(dialog, true);
+            if (sent) {
+                retryAtMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) + REVIVE_RETRY_MS;
+            } else {
+                cancelled = true;
+            }
             reviveEvent(sent ? "OK_CALLED" : "OK_SKIPPED");
             if (pinnedGuildToken != null) traceGuild(sent ? "REVIVE_OK_CALLED" : "REVIVE_OK_SKIPPED");
         } catch (RuntimeException | LinkageError uncertain) {
@@ -1107,6 +1136,7 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 || dead == hasHealth || (old && v3))
             return new State(owner, null, false, true, false, false, now, 0, -1);
         if (alive) {
+            awaitingLife = false;
             if (!readWallet && wasDead && v3) reviveEvent("ALIVE");
             if (!readWallet && enabled) observePearls();
             sawAlive = true;
@@ -1127,7 +1157,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
                 + (leaseId == 0 ? "_NO_GRANT" : livingReceipt != receipt || livingReceipt == null
                     ? "_NOT_ARMED" : "_BOUND"));
             episode++;
-            openingAttempted = confirmed = false;
+            openingAttempted = awaitingLife = false;
+            retryAtMs = 0;
             cancelled = pinnedEscort != null;
             before = previous;
         }

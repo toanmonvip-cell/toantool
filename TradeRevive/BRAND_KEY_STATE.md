@@ -166,3 +166,16 @@ Bản thử bật thao tác có thể chi 2 ngọc thật mỗi lần chết, kh
 Sau khi sống lại, chỉ trả quyền cho V3 trong phiên đang theo dõi khi còn đúng đối tượng thú, bản đồ, khu và giai đoạn. Nếu game tạo lại đối tượng, có thể phải dừng Auto và kiểm tra thủ công. Tắt tự mua thú trong lúc thử. Chưa xác minh mã chuyến phía máy chủ, Windows hay giao dịch thật.
 
 Đã kiểm tra nạp lớp Java 8, ba mức thời gian và CRC 204 tệp. SHA-256 của TOAN_GemAuto_TEST.zip là bfb41dabfb1f4813b2e38a4825d0c7108b00110621565672b89441493fccc5a3.
+
+### GemRetry TEST trên BossRun 5703238
+
+Bản này thay quy tắc một lần OK cho mỗi lần chết của GemAuto trong đường chạy V3. Khi còn sống và đã đăng nhập, chọn Ngọc và áp dụng lại trên đúng dòng. Lần đầu vẫn theo 1, 5 hoặc 10 giây. Sau khi gọi OK trên hộp thoại 2 ngọc, V3 tiếp tục giữ quyền điều khiển và chờ 5 giây. Nếu nhân vật vẫn chết, HP đúng 0, hộp thoại đã đóng và nút gốc sẵn sàng thì mở lại. Mỗi vòng cần kiểm tra lại phiên, cấu hình, trạng thái Auto, quyền V3, thú và chuyến. Không bấm lại trên hộp thoại còn mở. Nếu chưa có hộp thoại sau 5 giây, thử mở lại khi đủ điều kiện. Dừng khi mất ngữ cảnh hoặc thấy hộp thoại sai. Khi sống, giữ nguyên bước kiểm tra thú trước khi trả quyền cho V3.
+
+Không đọc số ngọc hoặc suy luận từ thông báo mạng. Một lần chết có thể phát sinh nhiều giao dịch 2 ngọc do phản hồi chậm. Không có hạn mức số lần hoặc tổng chi. Dừng Auto nếu cần ngắt. Không bấm tay đồng thời.
+
+Trong %USERPROFILE%/TOAN-Revive.log, đối chiếu các dòng cùng mã tab. OK_CALLED chỉ có nghĩa đã gọi OK. RETRY_DEAD_HP0 ghi nhận đủ điều kiện thử lại sau OK. RETRY_NO_DIALOG là thử mở lại do chưa thấy hộp thoại. ALIVE là đã quan sát nhân vật sống.
+
+Đã kiểm tra ngoại tuyến qua Launcher.jar với Java 8 bytecode và đối tượng giao diện của Client. Đã thử điều kiện tại 4999 và 5000 ms, HP dương, hết trạng thái chết, còn hộp thoại và mất yêu cầu mở. Chưa nghiệm thu máy chủ, trừ ngọc, giữ thú và đi tiếp trên Windows. Trong Runtime.dat chỉ thay lớp local/compat/BrandKeyStateSource.class của core.jar và cập nhật runtime.manifest.
+
+SHA-256 TOAN_GemRetry_TEST_AES.zip
+`1a44439c17dd26fa083d1662c398cbe8507b3926700b2c156254949002336603`
