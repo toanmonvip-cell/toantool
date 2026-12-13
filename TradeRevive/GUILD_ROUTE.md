@@ -113,3 +113,7 @@ ModAutoTradeV3 kiểm tra v3GemSelected trước nhánh appjava_buon.hoi_sinh. F
 Bản thử Buôn thường V3, SHA-256 ZIP trước mã hóa `d8823c1e6bc7d78213be222de73122ae9f36001d25b537557cbcfe3209eec78c`.
 
 Dùng buildtools/SmoothSale.java với ASM để xử lý TradeEscort.class gốc trước khi đóng core.jar. Chỉ bỏ stopWalking và chờ 400 ms khi vừa đến điểm trung gian trên map 8, stage 1, chưa chờ và còn cách đích hơn 48 đơn vị. Giữ khoảng phát lệnh 750 ms, giới hạn đường ngắn, kiểm tra choáng, đón thú và điều kiện bán. Không điều chỉnh tốc độ nhân vật. Chưa đo độ mượt hoặc nghiệm thu bán trong game.
+
+## Direct8 TEST thay thế Smooth8
+
+Buôn thường map 8 dùng nhánh di chuyển thông thường, bỏ dừng khi vào map, dùng ngưỡng đón thú 84/40, không chia bước 48 và không chờ 400 ms. Giữ nguyên beforeSale, điều kiện khoảng cách thú tới NPC, xử lý choáng, bán và quay lại. Buôn bang giữ cách cũ. Kiểm tra lớp Java ngoại tuyến, chưa nghiệm thu trong game. SHA-256 ZIP trước mã hóa `0abd6924ba4ed5edd790df8d02efa3bdd915f167ac323247c09e15b56c6b7757`.
