@@ -159,13 +159,33 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         }
     }
     private static volatile Selection selection;
+    private static final ThreadLocal<Selection> pendingRow = new ThreadLocal<Selection>();
+    private static final ThreadLocal<Selection> dispatched = new ThreadLocal<Selection>();
+
+    public static void checkTradeRow(int id, int quantity) {
+        Selection row = pendingRow.get();
+        pendingRow.remove();
+        dispatched.remove();
+        if (row != null && row.token == routeReceipt && row.id == id && id == BLACK_PEARL
+                && quantity > 0 && System.nanoTime() - row.time < TimeUnit.SECONDS.toNanos(5))
+            dispatched.set(row);
+    }
+
+    public static void tradeCallReturned() {
+        Selection row = dispatched.get();
+        dispatched.remove();
+        if (row != null && guildRoute && row.token == routeReceipt) selection = row;
+    }
+
     private Selection consumed;
     private boolean useSelected;
     private long useAt, petAt, buyAt;
     public static void onTradeSelection(int index, int command, Object rows, int tab) {
         Object token = routeReceipt;
+        pendingRow.remove();
+        dispatched.remove();
         if (!guildRoute || token == null || (command != 6 && command != 2
-                && command != 3 && command != 31)) return;
+                && command != 3 && command != 31 && command != 34)) return;
         selection = null;
         try {
             if (!(rows instanceof llI1iiIIill1l111iIiI) || index < 0) return;
@@ -176,8 +196,10 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             int id = ((ii1lI11l1IIIiiiiilIili)row).i1Iill11iIIiilI11l;
             boolean bag = rows == lII1i11iIlIililIli.IIiiI11llI11lll1;
             if (command == 6 ? !bag || id != ELEPHANT_USE : bag || tab != 1 || id != BLACK_PEARL) return;
-            if (row == list.IIlIiIliiiillIi1lilii1lill1I(index) && token == routeReceipt)
-                selection = new Selection(token, id);
+            if (row != list.IIlIiIliiiillIi1lilii1lill1I(index) || token != routeReceipt) return;
+            Selection observed = new Selection(token, id);
+            if (bag) selection = observed;
+            else pendingRow.set(observed);
         } catch (RuntimeException | LinkageError ignored) {
             selection = null;
         }
@@ -203,6 +225,17 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
         return pet != null && pet.IiIll1ii1lIll1i >= 0 && !pet.iIlii1I1Ili1iIIllIiI1IiIliI
             && pet.ilIII1111l1i1liIil11 > 0 && pet.IlIIl1I1IIIililIil1iiI != 4
             && "voi vang".equals(foldTradeText(pet.lil11iIIiII111l1iI1ili1I));
+    }
+
+    // V3 tests these two phrases after excluding unrelated prompts. The
+    // product identity comes from the observed shop row, not the message.
+    private static boolean fullCargoNotice(String notice) {
+        if (ModAutoTrade.IliIl1i11Ilii1li1II1iIl(notice)
+                || notice.contains("khong") || notice.contains("het hang")
+                || notice.contains("chua day") || notice.contains("kho da day")
+                || notice.contains("kim cuong") || notice.contains("ruby")
+                || notice.contains("rubi") || notice.contains("saphia")) return false;
+        return notice.contains("hanh trang day") || notice.contains("da day");
     }
 
     // 0 stops travel, 1/2 use native routing, 3 starts phase 2 once,
@@ -283,9 +316,8 @@ public final class BrandKeyStateSource implements TradeGemHooks.StateSource, Aut
             previousNotice = notice;
             if (event == null || event != consumed || event != selection || event.id != BLACK_PEARL
                     || buyAt == 0 || buyAt != event.time || now - buyAt > TimeUnit.SECONDS.toNanos(10)
-                    || notice.equals(event.notice) || !notice.contains("ngoc trai den") || !notice.contains("da day")
-                    || notice.contains("hanh trang") || notice.contains("khong")
-                    || notice.contains("het hang") || mod.liliIl1li11l1IIilIlI1l1l.l1lli1lIliIiiiIliIilII
+                    || notice.equals(event.notice) || !fullCargoNotice(notice)
+                    || mod.liliIl1li11l1IIilIlI1l1l.l1lli1lIliIiiiIliIilII
                     || token != routeReceipt || !sameSession()) return 0;
             escortStarted = true;
             return 3;
